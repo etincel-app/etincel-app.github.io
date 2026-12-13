@@ -1,0 +1,37 @@
+{
+ "id": "./",
+ "name": "Étincel'",
+ "short_name": "Étincel'",
+ "description": "Rester en contact après un événement, avec l'accord de chacun·e.",
+ "categories": [
+  "social",
+  "lifestyle"
+ ],
+ "orientation": "portrait",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#fff6ec",
+ "theme_color": "#c2410c",
+ "lang": "fr",
+ "icons": [
+  {
+   "src": "icone-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icone-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icone-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
