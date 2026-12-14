@@ -709,14 +709,17 @@ function profil(token, nouveau) {
       if (!d.autres.length) el('p', 'Aucune autre inscription pour l\'instant.');
     }
     versListe = el('div', '', app);
+    const groupe = d.autres.length ? el('div', '', app, {className: 'carte'}) : null;
+    if (groupe) el('h3', 'Participant.es', el('div', '', groupe, {className: 'entete'}));
     d.autres.slice().sort((x, y) => (y.invite ? 1 : 0) - (x.invite ? 1 : 0)).forEach(a => {
-      const c = el('div', '', app, {className: 'carte'});
+      const c = el('div', '', groupe, {className: 'ligne'});
       const teteP = el('div', '', c, {style: 'display:flex;align-items:center;gap:8px'});
       const titre = el('h3', a.nom, teteP, {style: 'flex:1;margin:0'});
       if (a.invite) el('span', '', titre, {className: 'puce', title: 'Invitation'});
       if (a.pronoms) el('span', a.pronoms, titre, {className: 'pronoms'});
       const mesC = Object.keys(NOMS).filter(k => d.moi[k] && !d.moi.reserve.includes(k));
       const choisi = Object.values(a.jePartage || {}).some(Boolean), reciproque = Object.keys(a.partage || {}).length > 0;
+      if (choisi && !reciproque && !a.attente) el('span', 'choix enregistré', teteP, {style: 'font-size:12px;color:#8a8a8a;font-style:italic'});
       if (d.event.etat !== 'clos' && !a.pause && !d.moi.pause && !d.moi.suspendu && (mesC.length || choisi)) {
         const et = el('button', '', teteP, {type: 'button', className: 'et' + (reciproque ? ' rec' : choisi ? ' on' : ''),
           title: choisi ? 'Retirer ma demande' : 'Je veux être en relation avec ' + a.nom});
@@ -728,9 +731,6 @@ function profil(token, nouveau) {
           appel('enregistrerChoix', [token, a.ref, v], () => profil(token));
         };
       }
-      if (choisi && !reciproque && !a.attente) el('p', d.event.etat === 'attente'
-        ? 'Choix enregistré : les coordonnées s\'afficheront à l\'ouverture si c\'est réciproque.'
-        : 'Choix enregistré : en attente de réciprocité.', c, {className: 'discret'});
       if (a.invite) {
         el('p', a.nom + ' aimerait partager ses coordonnées avec toi.', c, {style: 'font-weight:600'});
         const mesCoord = Object.keys(NOMS).filter(k => d.moi[k] && !d.moi.reserve.includes(k));
@@ -739,21 +739,26 @@ function profil(token, nouveau) {
         else oui.onclick = () => appel('enregistrerChoix', [token, a.ref, Object.fromEntries(mesCoord.map(k => [k, true]))], () => profil(token));
         el('button', 'Pas pour l\'instant', c, {className: 'danger'}).onclick = () => appel('refuserInvitation', [token, a.ref], () => profil(token));
       }
-      if (a.pause) el('p', 'En pause : ne souhaite pas être contactée pour l\'instant.', c, {className: 'discret'});
-      else if (d.event.etat !== 'clos' && !d.moi.pause) partage(token, d, a, c);
+      let barre;
+      if (a.pause) { el('p', 'En pause : ne souhaite pas être contactée pour l\'instant.', c, {className: 'discret'}); barre = barreActions(c); }
+      else if (d.event.etat !== 'clos' && !d.moi.pause) barre = partage(token, d, a, c);
+      else barre = barreActions(c);
       if (a.attente) {
         el('p', 'Proposition envoyée. En attente de réponse.', c, {className: 'discret'});
         el('button', 'Retirer ma proposition', c, {className: 'danger'}).onclick = () =>
           appel('enregistrerChoix', [token, a.ref, {}], () => profil(token));
       }
-      el('button', 'Signaler aux admins', c, {className: 'danger'}).onclick = e => {
-        e.target.hidden = true;
+      const zoneSig = el('div', '', c);
+      const bSig = el('button', 'Signaler', barre, {type: 'button', className: 'danger', title: 'Signaler cette personne aux admins', style: 'margin:0 0 0 auto;flex:none'});
+      bSig.onclick = () => {
+        bSig.hidden = true;
         el('p', 'Que s\'est-il passé ? Tu peux décrire les faits, ce que tu ressens et ce dont tu as besoin. ' + (a.litLesSignalements
           ? 'Attention : cette personne administre l\'appli. Elle pourra lire ton signalement et ton nom. Tu peux aussi en parler à une autre personne de confiance.'
-          : 'Ton nom sera transmis aux admins, pas à cette personne.'), c);
-        const motif = el('textarea', '', c, {rows: 4, maxLength: 500});
-        el('button', 'Envoyer le signalement', c).onclick = () =>
+          : 'Ton nom sera transmis aux admins, pas à cette personne.'), zoneSig);
+        const motif = el('textarea', '', zoneSig, {rows: 4, maxLength: 500});
+        el('button', 'Envoyer le signalement', zoneSig).onclick = () =>
           appel('signaler', [token, a.ref, motif.value], () => { alert('Signalement envoyé aux admins.'); profil(token); });
+        el('button', 'Annuler', zoneSig, {type: 'button', className: 'danger'}).onclick = () => { zoneSig.textContent = ''; bSig.hidden = false; };
       };
     });
     if (d.event.mode !== 'collecte' && Object.keys(NOMS).some(k => d.moi[k])) {  // contacts réservés aux admins, modifiables à tout moment
@@ -778,13 +783,15 @@ function profil(token, nouveau) {
   });
 }
 
+function barreActions(c) { return el('div', '', c, {style: 'display:flex;align-items:flex-start;gap:8px;margin-top:6px'}); }
 function partage(token, d, a, c) {
   const recus = Object.keys(a.partage);
   if (recus.length) recus.forEach(k => coordonnee(k, a.partage[k], a.appli, c));
   else if (d.event.etat === 'ouvert') el('div', 'Aucune coordonnée à afficher pour l\'instant.', c, {className: 'discret'});
   const mesC = Object.keys(NOMS).filter(k => d.moi[k] && !d.moi.reserve.includes(k));
-  if (!mesC.length) return;
-  const det = el('details', '', c, {style: 'margin-top:6px'});
+  const barre = barreActions(c);
+  if (!mesC.length) return barre;
+  const det = el('details', '', barre, {style: 'flex:1;min-width:0'});
   el('summary', 'Choisir quoi partager', det, {className: 'discret'});
   const coches = {};
   const etat = el('div', '', null, {className: 'discret'});
@@ -803,6 +810,7 @@ function partage(token, d, a, c) {
     // Rechargement : la réciprocité peut faire apparaître ou disparaître des coordonnées.
     appel('enregistrerChoix', [token, a.ref, v], () => profil(token));
   });
+  return barre;
 }
 
 function exporter(ev, lignes) {
