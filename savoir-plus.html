@@ -25,19 +25,19 @@ a.btn:active{background:var(--bt2)}
 .schema div{margin-top:8px;color:var(--titre);font-weight:700}
 .note{text-align:center;color:var(--discret);font-size:13px;margin-top:14px}
 #reg{position:absolute;right:66px;top:14px;width:46px;height:46px;border-radius:50%;border:1px solid var(--bord2);background:#fff;color:var(--bt);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
-#reg svg{width:22px;height:22px}
-#panneau{background:#fff;border:1px solid var(--bord);border-radius:18px;padding:14px 16px;margin:64px 0 0}
-#panneau[hidden]{display:none}#panneau h3{margin:0 0 4px;color:var(--titre)}#panneau p{margin:0 0 8px;color:var(--discret);font-size:13px}
-.pastilles{display:flex;gap:12px;align-items:center;margin:6px 0 12px}.pastilles button{width:30px;height:30px;padding:0;border-radius:50%;border:0;cursor:pointer}
-.pastilles button.choisi{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--texte)}
-.arc{position:relative;height:64px;border-radius:12px;margin:0 0 12px;touch-action:none;cursor:crosshair;background:linear-gradient(90deg,hsl(0,85%,45%),hsl(30,90%,45%),hsl(60,90%,40%),hsl(120,70%,35%),hsl(180,80%,35%),hsl(220,85%,50%),hsl(270,70%,45%),hsl(330,80%,45%),hsl(359,85%,45%))}
-.arc[hidden]{display:none}.arc i{position:absolute;top:-4px;bottom:-4px;width:6px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px var(--texte)}
-.tailles button{margin:4px 6px 0 0;padding:9px 16px;border-radius:999px;border:1px solid var(--bt);background:#fff;color:var(--bt);font-weight:600;cursor:pointer}
-.tailles button.choisi{background:var(--bt);color:#fff}
-</style></head><body>
+    #reg svg{width:22px;height:22px}
+    #panneau{background:#fff;border:1px solid var(--bord);border-radius:18px;padding:14px 16px;margin:64px 0 0}
+    #panneau[hidden]{display:none}#panneau h3{margin:0 0 4px;color:var(--titre)}#panneau p{margin:0 0 8px;color:var(--discret);font-size:13px}
+    .pastilles{display:flex;gap:12px;align-items:center;margin:6px 0 12px}.pastilles button{width:30px;height:30px;padding:0;border-radius:50%;border:0;cursor:pointer}
+    .pastilles button.choisi{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--texte)}
+    .arc{position:relative;height:64px;border-radius:12px;margin:0 0 12px;touch-action:none;cursor:crosshair;background:linear-gradient(90deg,hsl(0,85%,45%),hsl(30,90%,45%),hsl(60,90%,40%),hsl(120,70%,35%),hsl(180,80%,35%),hsl(220,85%,50%),hsl(270,70%,45%),hsl(330,80%,45%),hsl(359,85%,45%))}
+    .arc[hidden]{display:none}.arc i{position:absolute;top:-4px;bottom:-4px;width:6px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px var(--texte)}
+    .tailles button{margin:4px 6px 0 0;padding:9px 16px;border-radius:999px;border:1px solid var(--bt);background:#fff;color:var(--bt);font-weight:600;cursor:pointer}
+    .tailles button.choisi{background:var(--bt);color:#fff}
+    </style></head><body>
 <div class="bande"></div>
 <main>
-<button id="reg" type="button" aria-label="Paramètres" title="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg></button>
+<button id="reg" type="button" aria-label="Paramètres" title="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 <button id="partager" type="button" aria-label="Partager cette page" title="Partager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
 <div id="panneau" hidden></div>
 <div class="haut"><img src="icone-512.png" alt=""><div class="marque">Étincel'</div><p class="devise">Mettre en relation, avec accord réciproque.</p></div>
@@ -49,32 +49,32 @@ a.btn:active{background:var(--bt2)}
 <p class="note">Les guides s'ouvrent en PDF.</p>
 </main>
 <script>
-const PREFS='etincel_prefs',VARS=['--fond','--texte','--titre','--titre2','--bt','--bt2','--bord','--bord2','--discret','--pale','--pale2'];
-const lire=()=>{try{return JSON.parse(localStorage.getItem(PREFS)||'{}')||{}}catch(e){return{}}},ecrire=p=>{try{localStorage.setItem(PREFS,JSON.stringify(p))}catch(e){}};
-const TAILLES={petit:.88,moyen:1,grand:1.2};
-function appliquer(){const p=lire(),r=document.documentElement;VARS.forEach(v=>r.style.removeProperty(v));
- if(p.theme==='perso'&&Number.isFinite(p.teinte)){const h=Math.round(p.teinte)%360,c={'--fond':[100,97],'--texte':[45,15],'--titre':[70,30],'--titre2':[65,22],'--bt':[85,36],'--bt2':[80,20],'--bord':[70,88],'--bord2':[55,78],'--discret':[25,40],'--pale':[90,92],'--pale2':[75,88]};
-  Object.keys(c).forEach(v=>r.style.setProperty(v,'hsl('+h+','+c[v][0]+'%,'+c[v][1]+'%)'));r.dataset.theme='perso'}
- else r.dataset.theme=p.theme==='turquoise'||p.theme==='violet'?p.theme:'orange';
- const bt=getComputedStyle(r).getPropertyValue('--bt').trim(),mt=document.querySelector('meta[name="theme-color"]');if(mt&&bt)mt.setAttribute('content',bt);
- const z=TAILLES[p.taille]||1;document.querySelector('main').style.zoom=z===1?'':z}
-appliquer();
-const panneau=document.getElementById('panneau');
-document.getElementById('reg').onclick=()=>{if(!panneau.hidden){panneau.hidden=true;return}panneau.hidden=false;panneau.textContent='';
- const el=(t,x,p,o)=>{const e=document.createElement(t);if(x)e.textContent=x;if(p)p.append(e);return Object.assign(e,o||{})};
- el('h3','Paramètres',panneau);el('p','Ces choix restent sur cet appareil et ne changent rien pour les autres personnes.',panneau);el('b','Couleurs',panneau);
- const rangee=el('div','',panneau,{className:'pastilles'}),arc=el('div','',panneau,{className:'arc',hidden:true}),repere=el('i','',arc);
- const maj=()=>{const p=lire();bs.forEach(([b,id])=>b.classList.toggle('choisi',(p.theme||'orange')===id));if(Number.isFinite(p.teinte))repere.style.left=(p.teinte/360*100)+'%'};
- const bs=[['orange','Orange','#c2410c'],['turquoise','Bleu turquoise','#0b7fa6'],['violet','Violet','#7e22ce']].map(([id,nom,c])=>{const b=el('button','',rangee,{type:'button',title:nom});b.style.background=c;b.setAttribute('aria-label',nom);
-  b.onclick=()=>{const p=lire();p.theme=id;ecrire(p);appliquer();maj()};return[b,id]});
- const perso=el('button','',rangee,{type:'button',title:'Choisir ma couleur'});perso.style.background='conic-gradient(hsl(0,85%,50%),hsl(60,90%,50%),hsl(120,70%,40%),hsl(180,80%,40%),hsl(240,85%,55%),hsl(300,75%,50%),hsl(360,85%,50%))';perso.setAttribute('aria-label','Choisir ma couleur');bs.push([perso,'perso']);
- perso.onclick=()=>{arc.hidden=!arc.hidden;if(!arc.hidden){const p=lire();if(p.theme!=='perso'){p.theme='perso';p.teinte=Number.isFinite(p.teinte)?p.teinte:200;ecrire(p);appliquer()}maj()}};
- const choisir=ev=>{const r=arc.getBoundingClientRect(),t=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width))*359,p=lire();p.theme='perso';p.teinte=Math.round(t);ecrire(p);appliquer();maj()};
- let g=false;arc.onpointerdown=ev=>{g=true;arc.setPointerCapture(ev.pointerId);choisir(ev)};arc.onpointermove=ev=>{if(g)choisir(ev)};arc.onpointerup=arc.onpointercancel=()=>{g=false};maj();
- el('b','Taille du texte',panneau);const tl=el('div','',panneau,{className:'tailles'});
- const tb=[['petit','Petit',13],['moyen','Moyen',16],['grand','Grand',19]].map(([id,nom,px])=>{const b=el('button',nom,tl,{type:'button'});b.style.fontSize=px+'px';b.onclick=()=>{const p=lire();p.taille=id;ecrire(p);appliquer();mt()};return[b,id]});
- const mt=()=>tb.forEach(([b,id])=>b.classList.toggle('choisi',(lire().taille||'moyen')===id));mt()};
-document.getElementById('partager').onclick = async () => {
+    const PREFS='etincel_prefs',VARS=['--fond','--texte','--titre','--titre2','--bt','--bt2','--bord','--bord2','--discret','--pale','--pale2'];
+    const lire=()=>{try{return JSON.parse(localStorage.getItem(PREFS)||'{}')||{}}catch(e){return{}}},ecrire=p=>{try{localStorage.setItem(PREFS,JSON.stringify(p))}catch(e){}};
+    const TAILLES={petit:.88,moyen:1,grand:1.2};
+    function appliquer(){const p=lire(),r=document.documentElement;VARS.forEach(v=>r.style.removeProperty(v));
+     if(p.theme==='perso'&&Number.isFinite(p.teinte)){const h=Math.round(p.teinte)%360,c={'--fond':[100,97],'--texte':[45,15],'--titre':[70,30],'--titre2':[65,22],'--bt':[85,36],'--bt2':[80,20],'--bord':[70,88],'--bord2':[55,78],'--discret':[25,40],'--pale':[90,92],'--pale2':[75,88]};
+      Object.keys(c).forEach(v=>r.style.setProperty(v,'hsl('+h+','+c[v][0]+'%,'+c[v][1]+'%)'));r.dataset.theme='perso'}
+     else r.dataset.theme=p.theme==='turquoise'||p.theme==='violet'?p.theme:'orange';
+     const bt=getComputedStyle(r).getPropertyValue('--bt').trim(),mt=document.querySelector('meta[name="theme-color"]');if(mt&&bt)mt.setAttribute('content',bt);
+     const z=TAILLES[p.taille]||1;document.querySelector('main').style.zoom=z===1?'':z}
+    appliquer();
+    const panneau=document.getElementById('panneau');
+    document.getElementById('reg').onclick=()=>{if(!panneau.hidden){panneau.hidden=true;return}panneau.hidden=false;panneau.textContent='';
+     const el=(t,x,p,o)=>{const e=document.createElement(t);if(x)e.textContent=x;if(p)p.append(e);return Object.assign(e,o||{})};
+     el('h3','Paramètres',panneau);el('p','Ces choix restent sur cet appareil et ne changent rien pour les autres personnes.',panneau);el('b','Couleurs',panneau);
+     const rangee=el('div','',panneau,{className:'pastilles'}),arc=el('div','',panneau,{className:'arc',hidden:true}),repere=el('i','',arc);
+     const maj=()=>{const p=lire();bs.forEach(([b,id])=>b.classList.toggle('choisi',(p.theme||'orange')===id));if(Number.isFinite(p.teinte))repere.style.left=(p.teinte/360*100)+'%'};
+     const bs=[['orange','Orange','#c2410c'],['turquoise','Bleu turquoise','#0b7fa6'],['violet','Violet','#7e22ce']].map(([id,nom,c])=>{const b=el('button','',rangee,{type:'button',title:nom});b.style.background=c;b.setAttribute('aria-label',nom);
+      b.onclick=()=>{const p=lire();p.theme=id;ecrire(p);appliquer();maj()};return[b,id]});
+     const perso=el('button','',rangee,{type:'button',title:'Choisir ma couleur'});perso.style.background='conic-gradient(hsl(0,85%,50%),hsl(60,90%,50%),hsl(120,70%,40%),hsl(180,80%,40%),hsl(240,85%,55%),hsl(300,75%,50%),hsl(360,85%,50%))';perso.setAttribute('aria-label','Choisir ma couleur');bs.push([perso,'perso']);
+     perso.onclick=()=>{arc.hidden=!arc.hidden;if(!arc.hidden){const p=lire();if(p.theme!=='perso'){p.theme='perso';p.teinte=Number.isFinite(p.teinte)?p.teinte:200;ecrire(p);appliquer()}maj()}};
+     const choisir=ev=>{const r=arc.getBoundingClientRect(),t=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width))*359,p=lire();p.theme='perso';p.teinte=Math.round(t);ecrire(p);appliquer();maj()};
+     let g=false;arc.onpointerdown=ev=>{g=true;arc.setPointerCapture(ev.pointerId);choisir(ev)};arc.onpointermove=ev=>{if(g)choisir(ev)};arc.onpointerup=arc.onpointercancel=()=>{g=false};maj();
+     el('b','Taille du texte',panneau);const tl=el('div','',panneau,{className:'tailles'});
+     const tb=[['petit','Petit',13],['moyen','Moyen',16],['grand','Grand',19]].map(([id,nom,px])=>{const b=el('button',nom,tl,{type:'button'});b.style.fontSize=px+'px';b.onclick=()=>{const p=lire();p.taille=id;ecrire(p);appliquer();mt()};return[b,id]});
+     const mt=()=>tb.forEach(([b,id])=>b.classList.toggle('choisi',(lire().taille||'moyen')===id));mt()};
+    document.getElementById('partager').onclick = async () => {
   const url = location.href.split('#')[0], texte = 'Regarde j\'ai trouvé cette appli pour ton activité, je pense que ça peut t\'intéresser.';
   try {
     if (navigator.share) return await navigator.share({title: 'Étincel\'', text: texte, url});

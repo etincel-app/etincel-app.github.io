@@ -4,37 +4,51 @@
 <meta name="theme-color" content="#c2410c">
 <link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" href="favicon-64.png"><link rel="apple-touch-icon" href="icone-apple-180.png">
 <style>
-:root{--bt:#c2410c;--bt2:#a8321a;--fond:#fff6ec;--bord:#f0d2bd}
+  :root{--fond:#fff6ec;--texte:#3d1f14;--titre:#a8321a;--titre2:#7a3410;--bt:#c2410c;--bt2:#6b1f06;--bord:#f6d5b8;--bord2:#eab796;--discret:#8a6455;--pale:#ffe3c7;--pale2:#fcd9c4}
+  :root[data-theme=turquoise]{--fond:#eef8fd;--texte:#0f2f3d;--titre:#0a6a8c;--titre2:#08506b;--bt:#0b7fa6;--bt2:#075a78;--bord:#b9e0f0;--bord2:#8ccbe3;--discret:#4d7a8c;--pale:#d2eef9;--pale2:#b9e0f0}
+  :root[data-theme=violet]{--fond:#f8f3ff;--texte:#2e1a47;--titre:#6b21a8;--titre2:#4c1d95;--bt:#7e22ce;--bt2:#4c1d95;--bord:#e2d0f7;--bord2:#cdb0ee;--discret:#77608f;--pale:#eadcfb;--pale2:#e2d0f7}
 *{box-sizing:border-box}
-body{margin:0;background:var(--fond);font-family:system-ui,sans-serif;color:#3d1f14}
+body{margin:0;background:var(--fond);font-family:system-ui,sans-serif;color:var(--texte)}
 .bande{height:7px;background:linear-gradient(90deg,#000,#784f17,#5bcefa,#f5a9b8,#fff) left/22% 100% no-repeat,linear-gradient(90deg,#ff4d4d,#ff8a2e,#ffcc20,#7fd35a,#2bb4d0,#4f7fee,#a24cc4) right/77% 100% no-repeat}
 main{max-width:480px;margin:0 auto;padding:20px 18px 40px}
 .top{text-align:center}.top img{width:72px;height:72px;border-radius:50%}
-h1{font-size:26px;color:var(--bt2);margin:8px 0 4px}
-.sous{color:#7a5a4a;margin:0 0 12px;text-align:center;font-size:16px}
+h1{font-size:26px;color:var(--titre);margin:8px 0 4px}
+.sous{color:var(--discret);margin:0 0 12px;text-align:center;font-size:16px}
 .etape{display:flex;gap:14px;margin-bottom:22px;position:relative}
 .etape:not(:last-of-type)::before{content:"";position:absolute;left:19px;top:42px;bottom:-18px;width:2px;background:var(--bord)}
 .rond{flex:none;width:40px;height:40px;border-radius:50%;background:var(--bt);color:#fff;font-weight:700;font-size:19px;display:flex;align-items:center;justify-content:center}
 .corps{flex:1;min-width:0}.corps h2{font-size:19px;margin:6px 0 4px}.corps p{margin:0 0 10px;font-size:16px;line-height:1.4}
 .btn{display:block;width:100%;padding:14px;border-radius:26px;border:0;background:var(--bt);color:#fff;font-weight:700;font-size:16px;text-align:center;margin:8px 0;text-decoration:none;cursor:pointer;font-family:inherit}
-.btn.clair{background:#fff;color:var(--bt2);border:1.5px solid var(--bt)}
-.ver{display:inline-block;background:#fdf3ec;border:1px solid var(--bord);border-radius:12px;padding:2px 9px;font-size:13px;color:var(--bt2);font-weight:700;vertical-align:2px}
+.btn.clair{background:#fff;color:var(--titre);border:1.5px solid var(--bt)}
+.ver{display:inline-block;background:var(--pale);border:1px solid var(--bord);border-radius:12px;padding:2px 9px;font-size:13px;color:var(--titre);font-weight:700;vertical-align:2px}
 .btn .ver{background:#fff}
 .prerequis,.maj{background:#fff;border:1px solid var(--bord);border-radius:18px;padding:14px 16px;margin:0 0 24px}
-.prerequis h2,.maj h2{margin:0 0 8px;font-size:18px;color:var(--bt2)}
+.prerequis h2,.maj h2{margin:0 0 8px;font-size:18px;color:var(--titre)}
 .prerequis p{margin:0 0 8px;font-size:16px;line-height:1.4}
 .maj ol{margin:0;padding-left:20px;line-height:1.5;font-size:16px}
-.maj .avance{margin:0 0 10px;color:#7a5a4a;font-size:14px;font-style:italic}
+.maj .avance{margin:0 0 10px;color:var(--discret);font-size:14px;font-style:italic}
 .lienmaj{text-align:center;margin:0 0 18px}
-.lienmaj a{display:inline-block;background:#fff;border:1.5px solid var(--bt);color:var(--bt2);font-weight:700;border-radius:22px;padding:8px 16px;font-size:15px;text-decoration:none}
-code{background:#fdf3ec;border-radius:6px;padding:1px 5px;font-size:14px}
-.discret{color:#7a5a4a;font-size:14px;text-align:center}
-#retour{margin:6px 0 0;min-height:20px;text-align:center;font-size:14px;color:var(--bt2);font-weight:700}
+.lienmaj a{display:inline-block;background:#fff;border:1.5px solid var(--bt);color:var(--titre);font-weight:700;border-radius:22px;padding:8px 16px;font-size:15px;text-decoration:none}
+code{background:var(--pale);border-radius:6px;padding:1px 5px;font-size:14px}
+.discret{color:var(--discret);font-size:14px;text-align:center}
+#retour{margin:6px 0 0;min-height:20px;text-align:center;font-size:14px;color:var(--titre);font-weight:700}
 #coller{width:100%;height:120px;margin:8px 0;font-size:12px}
-</style></head><body>
+#reg{position:absolute;right:12px;top:14px;width:46px;height:46px;border-radius:50%;border:1px solid var(--bord2);background:#fff;color:var(--bt);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+    #reg svg{width:22px;height:22px}
+    #panneau{background:#fff;border:1px solid var(--bord);border-radius:18px;padding:14px 16px;margin:56px 0 12px}
+    #panneau[hidden]{display:none}#panneau h3{margin:0 0 4px;color:var(--titre)}#panneau p{margin:0 0 8px;color:var(--discret);font-size:13px}
+    .pastilles{display:flex;gap:12px;align-items:center;margin:6px 0 12px}.pastilles button{width:30px;height:30px;padding:0;border-radius:50%;border:0;cursor:pointer}
+    .pastilles button.choisi{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--texte)}
+    .arc{position:relative;height:64px;border-radius:12px;margin:0 0 12px;touch-action:none;cursor:crosshair;background:linear-gradient(90deg,hsl(0,85%,45%),hsl(30,90%,45%),hsl(60,90%,40%),hsl(120,70%,35%),hsl(180,80%,35%),hsl(220,85%,50%),hsl(270,70%,45%),hsl(330,80%,45%),hsl(359,85%,45%))}
+    .arc[hidden]{display:none}.arc i{position:absolute;top:-4px;bottom:-4px;width:6px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px var(--texte)}
+    .tailles button{margin:4px 6px 0 0;padding:9px 16px;border-radius:999px;border:1px solid var(--bt);background:#fff;color:var(--bt);font-weight:600;cursor:pointer}
+    .tailles button.choisi{background:var(--bt);color:#fff}
+    </style></head><body>
 <div class="bande"></div>
-<main>
-<div class="top"><img src="icone-192.png" alt=""><h1>Installer ton Étincel'</h1></div>
+<main style="position:relative">
+<button id="reg" type="button" aria-label="Paramètres" title="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+<div id="panneau" hidden></div>
+<div class="top" style="padding-top:44px"><img src="icone-192.png" alt=""><h1>Installer ton Étincel'</h1></div>
 <p class="sous">6 étapes, environ 10 minutes.<br>Il te faut un compte Google et un ordinateur.</p>
 <p class="lienmaj"><a href="#maj">Déjà installé ? Mettre à jour ↓</a></p>
 
@@ -47,7 +61,7 @@ code{background:#fdf3ec;border-radius:6px;padding:1px 5px;font-size:14px}
 <div class="etape"><div class="rond">2</div><div class="corps"><h2>Ouvre Apps Script</h2><p>Ouvre le Sheet. Dans le menu du haut : <b>Extensions › Apps Script</b>.</p><p>Le code est déjà dedans : rien à coller.</p></div></div>
 <div class="etape"><div class="rond">3</div><div class="corps"><h2>Lance « installer »</h2><p>Choisis <code>installer</code> dans la liste du haut, puis <b>Exécuter</b>.</p><p>Un écran Google te met en garde : accepte les accès demandés. Au besoin : <b>Paramètres avancés</b>, puis <b>Accéder à Etincel (non sécurisée)</b>. C'est ton propre script.</p></div></div>
 <div class="etape"><div class="rond">4</div><div class="corps"><h2>Déploie</h2><p><b>Déployer › Nouveau déploiement</b>. À côté de « Application Web », clique sur la roue dentée <i>(à gauche)</i>.</p><p>Exécuter en tant que : <b>Moi</b>. Accès : <b>Tout le monde</b>. Puis <b>Déployer</b>.</p></div></div>
-<div class="etape"><div class="rond">5</div><div class="corps"><h2>Ouvre ton lien admin</h2><p>Dans la fenêtre qui s'ouvre, clique sur le lien admin (le plus long), en bas. Une page te dit que ton lien arrive par e-mail. Puis clique sur <b>OK</b>.</p><p>Il faut l'ouvrir au moins une fois : c'est ce qui envoie l'e-mail.</p></div></div>
+<div class="etape"><div class="rond">5</div><div class="corps"><h2>Ouvre ton lien admin</h2><p>Dans la fenêtre qui s'ouvre, clique sur le lien admin, situé sous le titre « Application Web URL ». Une page t'informe que ton lien arrive par e-mail. Puis clique sur <b>OK</b>.</p><p>Il faut l'ouvrir au moins une fois : c'est ce qui envoie l'e-mail.</p></div></div>
 <div class="etape"><div class="rond">6</div><div class="corps"><h2>Ouvre l'e-mail</h2><p>Dans l'e-mail « Ton accès admin pour Étincel' », clique sur <b>Accès à mes étincel'</b>. Garde ce lien pour toi.</p></div></div>
 
 <div class="maj" id="maj"><h2>Mettre à jour</h2><p class="avance">Réservé à une gestion avancée.</p>
@@ -59,7 +73,32 @@ code{background:#fdf3ec;border-radius:6px;padding:1px 5px;font-size:14px}
 <p class="discret">Tes données restent dans ton Google Drive.</p>
 </main>
 <script>
-let fichier = '';
+    const PREFS='etincel_prefs',VARS=['--fond','--texte','--titre','--titre2','--bt','--bt2','--bord','--bord2','--discret','--pale','--pale2'];
+    const lire=()=>{try{return JSON.parse(localStorage.getItem(PREFS)||'{}')||{}}catch(e){return{}}},ecrire=p=>{try{localStorage.setItem(PREFS,JSON.stringify(p))}catch(e){}};
+    const TAILLES={petit:.88,moyen:1,grand:1.2};
+    function appliquer(){const p=lire(),r=document.documentElement;VARS.forEach(v=>r.style.removeProperty(v));
+     if(p.theme==='perso'&&Number.isFinite(p.teinte)){const h=Math.round(p.teinte)%360,c={'--fond':[100,97],'--texte':[45,15],'--titre':[70,30],'--titre2':[65,22],'--bt':[85,36],'--bt2':[80,20],'--bord':[70,88],'--bord2':[55,78],'--discret':[25,40],'--pale':[90,92],'--pale2':[75,88]};
+      Object.keys(c).forEach(v=>r.style.setProperty(v,'hsl('+h+','+c[v][0]+'%,'+c[v][1]+'%)'));r.dataset.theme='perso'}
+     else r.dataset.theme=p.theme==='turquoise'||p.theme==='violet'?p.theme:'orange';
+     const bt=getComputedStyle(r).getPropertyValue('--bt').trim(),mt=document.querySelector('meta[name="theme-color"]');if(mt&&bt)mt.setAttribute('content',bt);
+     const z=TAILLES[p.taille]||1;document.querySelector('main').style.zoom=z===1?'':z}
+    appliquer();
+    const panneau=document.getElementById('panneau');
+    document.getElementById('reg').onclick=()=>{if(!panneau.hidden){panneau.hidden=true;return}panneau.hidden=false;panneau.textContent='';
+     const el=(t,x,p,o)=>{const e=document.createElement(t);if(x)e.textContent=x;if(p)p.append(e);return Object.assign(e,o||{})};
+     el('h3','Paramètres',panneau);el('p','Ces choix restent sur cet appareil et ne changent rien pour les autres personnes.',panneau);el('b','Couleurs',panneau);
+     const rangee=el('div','',panneau,{className:'pastilles'}),arc=el('div','',panneau,{className:'arc',hidden:true}),repere=el('i','',arc);
+     const maj=()=>{const p=lire();bs.forEach(([b,id])=>b.classList.toggle('choisi',(p.theme||'orange')===id));if(Number.isFinite(p.teinte))repere.style.left=(p.teinte/360*100)+'%'};
+     const bs=[['orange','Orange','#c2410c'],['turquoise','Bleu turquoise','#0b7fa6'],['violet','Violet','#7e22ce']].map(([id,nom,c])=>{const b=el('button','',rangee,{type:'button',title:nom});b.style.background=c;b.setAttribute('aria-label',nom);
+      b.onclick=()=>{const p=lire();p.theme=id;ecrire(p);appliquer();maj()};return[b,id]});
+     const perso=el('button','',rangee,{type:'button',title:'Choisir ma couleur'});perso.style.background='conic-gradient(hsl(0,85%,50%),hsl(60,90%,50%),hsl(120,70%,40%),hsl(180,80%,40%),hsl(240,85%,55%),hsl(300,75%,50%),hsl(360,85%,50%))';perso.setAttribute('aria-label','Choisir ma couleur');bs.push([perso,'perso']);
+     perso.onclick=()=>{arc.hidden=!arc.hidden;if(!arc.hidden){const p=lire();if(p.theme!=='perso'){p.theme='perso';p.teinte=Number.isFinite(p.teinte)?p.teinte:200;ecrire(p);appliquer()}maj()}};
+     const choisir=ev=>{const r=arc.getBoundingClientRect(),t=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width))*359,p=lire();p.theme='perso';p.teinte=Math.round(t);ecrire(p);appliquer();maj()};
+     let g=false;arc.onpointerdown=ev=>{g=true;arc.setPointerCapture(ev.pointerId);choisir(ev)};arc.onpointermove=ev=>{if(g)choisir(ev)};arc.onpointerup=arc.onpointercancel=()=>{g=false};maj();
+     el('b','Taille du texte',panneau);const tl=el('div','',panneau,{className:'tailles'});
+     const tb=[['petit','Petit',13],['moyen','Moyen',16],['grand','Grand',19]].map(([id,nom,px])=>{const b=el('button',nom,tl,{type:'button'});b.style.fontSize=px+'px';b.onclick=()=>{const p=lire();p.taille=id;ecrire(p);appliquer();mt()};return[b,id]});
+     const mt=()=>tb.forEach(([b,id])=>b.classList.toggle('choisi',(lire().taille||'moyen')===id));mt()};
+    let fichier = '';
 fetch('version.json?' + Date.now()).then(r => r.json()).then(v => {
   fichier = v.fichier; document.getElementById('v').textContent = 'v' + v.version;
 }).catch(() => { document.getElementById('v').textContent = ''; });
