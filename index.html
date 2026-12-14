@@ -29,6 +29,13 @@
   button.danger{background:#fff;color:var(--titre);border:1px solid var(--titre);padding:6px 12px;font-size:13px}
   label.coche{display:inline-block;margin:6px 14px 6px 0}
   .discret{color:var(--discret);font-size:14px;overflow-wrap:anywhere}
+  .rg{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .res{font-style:italic;font-size:13px;color:var(--discret);font-weight:400;text-align:right}
+  .lc{display:flex;gap:8px;align-items:center}
+  .lc input,.lc select{flex:1;min-width:0}
+  .cadenas{width:40px;height:40px;flex:none;padding:0;margin:0 0 6px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff;color:var(--bt);border:1.5px solid var(--bord2);box-shadow:none}
+  .cadenas.ferme{background:var(--bt);color:#fff;border-color:var(--bt)}
+  .cadenas svg{width:21px;height:21px;margin:0;vertical-align:0}
   .pronoms{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:999px;background:var(--pale);color:var(--titre2);font-size:13px;font-weight:500}
   .qr{margin:10px 0}
   .nomqr{margin:4px 0 2px;font-size:20px;color:var(--titre)}
@@ -84,6 +91,8 @@
 #splash .marque{font-size:78px;line-height:1;color:#fff;margin-top:-8px;text-shadow:0 2px 8px rgba(0,0,0,.25)}
 .large{width:100%;margin:10px 0 0;display:block}
 .logobas{display:block;text-align:center;margin:40px 0 20px;color:var(--bt);font-weight:700;text-decoration:none;font-size:15px}
+.logobas.droite{display:flex;align-items:center;justify-content:flex-end;gap:12px}
+.logobas.droite img{margin:0;width:56px;height:56px}
 .logobas img{display:block;width:64px;height:64px;border-radius:50%;margin:0 auto 8px}
 .voile{position:fixed;inset:0;z-index:60;background:rgba(40,20,10,.5);display:flex;align-items:flex-start;justify-content:center;padding:120px 18px 0}
 .voile .carte{width:100%;max-width:420px;margin:0}
@@ -110,7 +119,7 @@ button[disabled]{opacity:.45}
 // ---- Version B : page commune sur GitHub Pages ; les données sont dans l'Apps Script de chaque admin ----
 const idScript = s => { const m = /^(?:https:\/\/script\.google\.com\/macros\/s\/)?([A-Za-z0-9_-]{40,200})(?:\/(?:exec|dev))?\/?$/.exec(String(s || '').trim()); return m ? m[1] : ''; };
 const q_ = new URLSearchParams(location.search);
-const P = {e: q_.get('e') || '', p: q_.get('p') || '', admin: q_.get('admin') || '', invite: q_.get('invite') || '',
+const P = {e: q_.get('e') || '', p: q_.get('p') || '', admin: q_.get('admin') || '', invite: q_.get('invite') || '', r: q_.has('r') ? q_.get('r') : undefined,
   api: idScript(q_.get('api')), url: location.origin + location.pathname};
 // Lien sans identifiant d'Apps Script : on prend celui de config.js (installation à un seul admin).
 if (!P.api && (P.e || P.p || P.admin)) P.api = idScript(window.URL_API);
@@ -254,7 +263,9 @@ function memoire(cle, valeur) {
 }
 function copiable(texte, parent) {
   const champ = el('input', '', parent, {value: texte, readOnly: true});
-  champ.onclick = () => champ.select();
+  const note = el('p', '', parent, {className: 'discret', style: 'margin:4px 0 0'});
+  note.setAttribute('role', 'status');
+  champ.onclick = () => { champ.select(); note.textContent = copier(texte) ? '✓ Lien copié' : 'Sélectionné : copie-le (appui long).'; };
 }
 const MODES = {
   mystere: ['Étincel\' mystère', 'Réciprocité à l\'aveugle : personne ne sait qui a pensé à qui, sauf si c\'est réciproque.'],
@@ -306,6 +317,18 @@ function partager(adresse, message, parent, contact, libelle, declencheur) {
   const telegram = international(pseudo('Telegram')) || numero;
   const compte = pseudo('Telegram').replace(/^@/, '');
   const aide = el('p', '', bloc, {className: 'discret'});
+  // E-mail sans adresse connue : on saisit l'adresse du destinataire, l'envoi part du compte Google de l'Étincel'.
+  const saisie = el('div', '', bloc, {hidden: true, className: 'carte'});
+  const demanderAdresse = () => {
+    saisie.hidden = false; saisie.textContent = '';
+    el('div', 'Adresse e-mail du destinataire', saisie);
+    const champ = el('input', '', saisie, {type: 'email', autocomplete: 'off'});
+    el('button', 'Envoyer', saisie, {style: 'width:100%'}).onclick = () => {
+      if (!champ.value.trim()) return champ.focus();
+      contact.courriel(champ.value.trim(), () => { saisie.hidden = true; });
+    };
+    champ.focus();
+  };
   aide.setAttribute('role', 'status');
   // Signal et Discord n'acceptent pas de texte tout prêt : on le copie, il reste à le coller.
   const coller = phrase => () => { aide.textContent = copier(complet) ? phrase : 'Copie le lien affiché, puis colle-le dans la conversation.'; };
@@ -335,7 +358,7 @@ function partager(adresse, message, parent, contact, libelle, declencheur) {
         : '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + dessin + '</svg>') + '</span>' + nom;
       if (clic) a.onclick = clic;
       // E-mail avec une adresse connue : envoi direct par l'appli, avec une mise en page soignée.
-      if (nom === 'E-mail' && contact.courriel) a.onclick = e => { e.preventDefault(); contact.courriel(); };
+      if (nom === 'E-mail' && contact.courriel) a.onclick = e => { e.preventDefault(); if (contact.mailConnu) contact.courriel(); else demanderAdresse(); };
     });
 }
 
@@ -360,12 +383,35 @@ function international(tel) {
 /* ---------- Inscription ---------- */
 function inscription() { formulaire(P.e, ''); }
 
+const CADENAS_FERME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+const CADENAS_OUVERT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.900-1"/></svg>';
+/** Cadenas « réservé aux admins » à droite d'un champ. etat.valeur : true = fermé. Le texte s'affiche sur la ligne du titre, à droite. */
+function cadenas(parent, etat, texte, apres) {
+  const b = el('button', '', parent, {type: 'button', className: 'cadenas'});
+  const maj = () => {
+    b.classList.toggle('ferme', !!etat.valeur);
+    b.innerHTML = etat.valeur ? CADENAS_FERME : CADENAS_OUVERT;
+    const t = etat.valeur ? 'Réservé aux admins' : 'Partageable avec les participant·es (touche pour réserver aux admins)';
+    b.title = t; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', String(!!etat.valeur));
+    texte.textContent = etat.valeur ? 'Réservé aux admins' : '';
+  };
+  b.onclick = () => { etat.valeur = !etat.valeur; maj(); if (apres) apres(); };
+  maj();
+  return b;
+}
+/** Ligne de titre d'un champ avec, à droite, la mention « Réservé aux admins » quand le cadenas est fermé. */
+function titreChamp(parent, titre) {
+  const l = el('div', '', parent, {className: 'rg'});
+  el('span', titre, l);
+  return el('span', '', l, {className: 'res'});
+}
+
 /** cle : clé d'admin quand une personne de l'équipe s'ajoute aux participant·es. */
 function formulaire(eventId, cle) {
   appel('infosEvenement', [eventId], ev => {
     app.textContent = '';
     retourGestion();
-    el('h2', ev.nom);
+    el('h2', nomDate(ev));
     if (ev.mode === 'collecte' && !cle) return formulaireCollecte(eventId, ev);
     if (ev.etat === 'clos') return el('p', 'Cette Étincel\' est terminée.');
     el('p', 'Prises de contact du ' + jour(ev.debut) + ' au ' + jour(ev.fin) + ' inclus.');
@@ -374,17 +420,26 @@ function formulaire(eventId, cle) {
     el('b', nomMode, pm); pm.append(' : ' + defMode);
     const form = el('div', '', app, {className: 'carte'});
     const champs = {};
+    const reserve = {mail: {valeur: false}, tel: {valeur: false}, msg: {valeur: false}};
     [['nom', 'Prénom ou pseudo (celui que tu utilises)', 'text'], ['pronoms', 'Pronoms (facultatif) : iel, elle, il…', 'text'], ['mail', 'E-mail (facultatif)', 'email'], ['tel', 'Téléphone (facultatif)', 'tel']]
       .forEach(([k, titre, type]) => {
-        el('div', titre, form); champs[k] = el('input', '', form, {type});
+        if (reserve[k]) {
+          const texte = titreChamp(form, titre);
+          const ligne = el('div', '', form, {className: 'lc'});
+          champs[k] = el('input', '', ligne, {type});
+          cadenas(ligne, reserve[k], texte);
+        } else { el('div', titre, form); champs[k] = el('input', '', form, {type}); }
         if (k === 'mail') el('div', '💡 Partage-le pour retrouver ton Étincel\' si tu perds ton téléphone.', form, {className: 'discret', style: 'margin:-4px 0 10px;font-size:13.5px'});
       });
     const enregistre = profilLocal();
-    el('div', 'Messagerie (facultatif)', form);
+    const texteMsg = titreChamp(form, 'Messagerie (facultatif)');
     champs.appli = el('select', '', form);
     ['', 'Snapchat', 'Signal', 'Telegram', 'Discord', 'Autre']
       .forEach(m => el('option', m || 'Choisir…', champs.appli, {value: m}));
-    champs.msg = el('input', '', form, {type: 'text', placeholder: 'Identifiant ou pseudo'});
+    const ligneMsg = el('div', '', form, {className: 'lc'});
+    champs.msg = el('input', '', ligneMsg, {type: 'text', placeholder: 'Identifiant ou pseudo'});
+    cadenas(ligneMsg, reserve.msg, texteMsg);
+    el('div', 'Cadenas fermé : ce contact est réservé aux admins.', form, {className: 'discret', style: 'margin:0 0 10px;font-size:13.5px'});
     if (enregistre) Object.keys(champs).forEach(k => { if (enregistre[k]) champs[k].value = enregistre[k]; });
     const coche = texte => {
       const l = el('label', '', form, {className: 'coche'});
@@ -392,24 +447,22 @@ function formulaire(eventId, cle) {
       el('span', ' ' + texte, l);
       return x;
     };
-    const garder = coche('Garder mon profil sur ce téléphone pour les prochaines inscriptions (il reste sur ce téléphone).');
-    garder.checked = !!enregistre;
     if (enregistre) el('button', 'Oublier le profil enregistré', form, {className: 'danger'}).onclick = () => { memoire('profil_local', ''); formulaire(eventId, cle); };
     el('br', '', form);
     const majeur = coche('J\'ai 18 ans ou plus.');
     const accord = coche('J\'accepte que mon prénom ou pseudo et mes pronoms apparaissent aux participant·es.');
     const suite = ev.mention === 'suite'
       ? coche('(Facultatif) J\'accepte que mon e-mail ou mon téléphone serve aussi, après l\'Étincel\', à me prévenir d\'événements ultérieurs.') : null;
-    el('p', 'Tes coordonnées servent uniquement pendant la durée de l\'Étincel\' et ne sont partagées qu\'avec les personnes que tu choisis. L\'admin principal·e peut les voir pour les corriger ou les supprimer à ta demande.', form);
-    const b = el('button', 'Participer à l\'Étincel\'', form);
+    el('p', 'Tes coordonnées servent uniquement pendant la durée de l\'Étincel\' et ne sont partagées qu\'avec les personnes que tu choisis. L\'admin principal·e peut les voir pour les corriger ou les supprimer à ta demande. Ton profil reste enregistré sur ce téléphone pour les prochaines inscriptions.', form, {className: 'discret', style: 'font-style:italic;font-size:13px'});
+    const b = el('button', 'Participer à l\'Étincel\'', form, {style: 'width:100%'});
     b.onclick = () => {
-      const f = {admin: cle, majeur: majeur.checked, accord: accord.checked, suite: !!suite && suite.checked};
+      const f = {admin: cle, majeur: majeur.checked, accord: accord.checked, suite: !!suite && suite.checked, reserve: Object.keys(reserve).filter(k => reserve[k].valeur)};
       Object.keys(champs).forEach(k => f[k] = champs[k].value);
       b.disabled = true;
       google.script.run
         .withSuccessHandler(token => {
           memoire('profil_' + eventId, token);
-          memoire('profil_local', garder.checked ? JSON.stringify(['nom', 'pronoms', 'mail', 'tel', 'appli', 'msg'].reduce((o, k) => (o[k] = champs[k].value, o), {})) : '');
+          memoire('profil_local', JSON.stringify(['nom', 'pronoms', 'mail', 'tel', 'appli', 'msg'].reduce((o, k) => (o[k] = champs[k].value, o), {})));
           profil(token, true);
         })
         .withFailureHandler(e => { b.disabled = false; alert(e.message.replace(/^Error: /, '')); })
@@ -418,20 +471,21 @@ function formulaire(eventId, cle) {
     if (!cle) {  // déjà inscrit·e chez cette équipe d'organisation : le lien personnel est renvoyé par e-mail
       const deja = el('div', '', app, {className: 'carte'});
       const zone = el('div', '', deja, {hidden: true});
-      el('button', 'J\'ai déjà participé : retrouver mon lien', deja, {className: 'danger', style: 'width:100%;margin:0'}).onclick = () => { zone.hidden = !zone.hidden; };
+      el('button', 'J\'ai déjà participé', deja, {className: 'danger', style: 'width:100%;margin:0'}).onclick = () => { zone.hidden = !zone.hidden; };
       el('div', 'Ton e-mail (celui de ton inscription)', zone, {style: 'margin-top:10px'});
       const m = el('input', '', zone, {type: 'email'});
-      el('button', 'M\'envoyer mon lien', zone).onclick = () =>
-        appel('retrouverLien', [m.value], () => alert('Si cette adresse est enregistrée, tes liens viennent de t\'être envoyés (regarde aussi les indésirables). Un seul envoi par heure.'));
+      el('button', 'M\'envoyer mon lien', zone, {style: 'width:100%'}).onclick = () =>
+        appel('retrouverLien', [m.value, eventId], () => alert('Si cette adresse est connue, un e-mail t\'est envoyé : son lien t\'inscrit à cette Étincel\' et te montre toutes tes Étincel\'. Regarde aussi les indésirables. Un seul envoi par heure.'));
     }
   });
 }
 
 /** Lien discret en bas des pages de fin : logo rond et accès à la page « En savoir plus ». */
-function logoBas(parent) {
-  const a = el('a', '', parent, {className: 'logobas', href: 'savoir-plus.html'});
+function logoBas(parent, droite) {
+  const a = el('a', '', parent, {className: 'logobas' + (droite ? ' droite' : ''), href: 'savoir-plus.html'});
+  if (droite) el('span', 'En savoir plus sur l\'Étincel\'', a);
   el('img', '', a, {src: 'icone-192.png', alt: ''});
-  a.append('En savoir plus sur l\'Étincel\'');
+  if (!droite) a.append('En savoir plus sur l\'Étincel\'');
 }
 
 /** Mode collecte : une structure recueille des coordonnées. Une seule case, pas de liste de participant·es. */
@@ -519,16 +573,22 @@ function profil(token, nouveau) {
   appel('monProfil', [token], d => {
     app.textContent = '';
     retourGestion();
-    el('h2', d.event.nom);
-    el('p', 'Bienvenue ' + d.moi.nom + '. Prises de contact du ' + jour(d.event.debut) + ' au ' + jour(d.event.fin) + ' inclus.');
+    if (!P.admin && typeof accueil === 'function') flecheRetour(() => accueil(), 'Retour à mes Étincel\'');
+    const tete = el('div', '', app, {className: 'entete'});
+    el('h2', nomDate(d.event), tete);
+    let versListe = null;
+    rond('groupe', 'Aller à la liste des participant·es', tete, () => versListe && versListe.scrollIntoView({behavior: 'smooth', block: 'start'}));
+    el('p', d.event.etat === 'attente'
+      ? 'Bienvenue ' + d.moi.nom + ', les mises en relation seront disponibles du ' + jour(d.event.debut) + ' au ' + jour(d.event.fin) + ' inclus. D\'ici là, tu peux déjà sélectionner avec qui tu souhaites entrer en relation, si iels se sont déjà inscrit·es. Vérifie-le en cliquant sur « Actualiser » ci-dessous.'
+      : 'Bienvenue ' + d.moi.nom + ', les mises en relation sont disponibles du ' + jour(d.event.debut) + ' au ' + jour(d.event.fin) + ' inclus.');
     const messageLien = 'Mon lien personnel pour l\'Étincel\' « ' + d.event.nom + ' » du ' + jour(d.event.debut) + ', à garder pour moi :';
-    definirAcces('Mon lien personnel', P.url + '?api=' + P.api + '&p=' + token, messageLien);
+    const contactMoi = {courriel: courriel('', 'envoyerMonLien', [token]), mailConnu: !!d.moi.mail};
+    definirAcces('Mon lien personnel', P.url + '?api=' + P.api + '&p=' + token, messageLien, contactMoi);
     if (nouveau) {  // juste après l'inscription : le lien est montré tout de suite ; ensuite il reste sous l'icône de profil
       const lien = el('div', '', app, {className: 'carte'});
       el('b', 'Garde ce lien pour revenir (copie-le) :', lien);
-      copiable(P.url + '?api=' + P.api + '&p=' + token, lien);
       if (d.moi.mail) el('p', 'Ce lien t\'est aussi envoyé par e-mail (pense à regarder les indésirables).', lien, {className: 'discret'});
-      accesPerso(P.url + '?api=' + P.api + '&p=' + token, messageLien, lien);
+      accesPerso(P.url + '?api=' + P.api + '&p=' + token, messageLien, lien, contactMoi);
     }
     if (d.event.etat !== 'clos') {
       const reste = date => Math.round((new Date(date + 'T00:00:00') - new Date(new Date().toDateString())) / 86400000);
@@ -541,9 +601,7 @@ function profil(token, nouveau) {
     }
     if (d.event.etat === 'clos') el('p', 'La période de contact est terminée. Tu peux toujours prévenir les admins d\'une situation.');
     else {
-      el('p', d.event.etat === 'attente'
-        ? 'Les inscriptions sont ouvertes. Les prises de contact commencent le ' + jour(d.event.debut) + '.'
-        : 'Les coordonnées s\'affichent quand le partage est réciproque.', app, {className: 'discret'});
+      if (d.event.etat !== 'attente') el('p', 'Les coordonnées s\'affichent quand le partage est réciproque.', app, {className: 'discret'});
       const [nm, dm] = MODES[d.event.mode || 'mystere'];
       const pm = el('p', '', app, {className: 'discret'}); el('b', nm, pm); pm.append(' : ' + dm);
       if (d.moi.suspendu) el('p', 'Ta participation à cette Étincel\' est suspendue par l\'équipe d\'organisation : tu restes inscrit·e, mais tu ne peux plus partager et personne ne peut partager avec toi. Pour en parler, adresse-toi à l\'équipe d\'organisation.', app, {style: 'font-weight:600'});
@@ -555,6 +613,7 @@ function profil(token, nouveau) {
       el('button', 'Actualiser').onclick = () => profil(token);
       if (!d.autres.length) el('p', 'Aucune autre inscription pour l\'instant.');
     }
+    versListe = el('div', '', app);
     d.autres.slice().sort((x, y) => (y.invite ? 1 : 0) - (x.invite ? 1 : 0)).forEach(a => {
       const c = el('div', '', app, {className: 'carte'});
       const titre = el('h3', a.nom, c);
@@ -562,7 +621,7 @@ function profil(token, nouveau) {
       if (a.pronoms) el('span', a.pronoms, titre, {className: 'pronoms'});
       if (a.invite) {
         el('p', a.nom + ' aimerait partager ses coordonnées avec toi.', c, {style: 'font-weight:600'});
-        const mesCoord = Object.keys(NOMS).filter(k => d.moi[k]);
+        const mesCoord = Object.keys(NOMS).filter(k => d.moi[k] && !d.moi.reserve.includes(k));
         const oui = el('button', 'Partager aussi les miennes', c);
         if (!mesCoord.length || d.moi.pause) { oui.disabled = true; oui.style.opacity = '.5'; el('p', 'Tu n\'as pas de coordonnées enregistrées à partager.', c, {className: 'discret'}); }
         else oui.onclick = () => appel('enregistrerChoix', [token, a.ref, Object.fromEntries(mesCoord.map(k => [k, true]))], () => profil(token));
@@ -585,11 +644,25 @@ function profil(token, nouveau) {
           appel('signaler', [token, a.ref, motif.value], () => { alert('Signalement envoyé aux admins.'); profil(token); });
       };
     });
+    if (d.event.mode !== 'collecte' && Object.keys(NOMS).some(k => d.moi[k])) {  // contacts réservés aux admins, modifiables à tout moment
+      const cr = el('div', '', app, {className: 'carte'});
+      el('b', 'Mes contacts', cr);
+      el('p', 'Cadenas fermé : réservé aux admins, jamais proposé aux participant·es.', cr, {className: 'discret'});
+      const etats = {};
+      Object.keys(NOMS).filter(k => d.moi[k]).forEach(k => {
+        etats[k] = {valeur: d.moi.reserve.includes(k)};
+        const texte = titreChamp(cr, k === 'msg' ? d.moi.appli : NOMS[k]);
+        const ligne = el('div', '', cr, {className: 'lc'});
+        el('div', d.moi[k], ligne, {className: 'discret', style: 'flex:1;min-width:0'});
+        cadenas(ligne, etats[k], texte, () => appel('reserverContacts', [token, Object.keys(etats).filter(x => etats[x].valeur)], () => profil(token)));
+      });
+    }
     if (profilLocal()) el('button', 'Oublier mon profil enregistré sur ce téléphone', app, {className: 'danger'}).onclick = () => { memoire('profil_local', ''); profil(token); };
     el('button', 'Me retirer et effacer mes données', app, {className: 'danger'}).onclick = () => {
       if (confirm('Effacer ton profil de cet événement ?'))
         appel('seRetirer', [token], () => { memoire('profil_' + d.event.id, ''); app.textContent = 'Profil effacé.'; });
     };
+    logoBas(app, true);
   });
 }
 
@@ -600,7 +673,7 @@ function partage(token, d, a, c) {
   el('p', 'Je partage avec cette personne :', c);
   const coches = {};
   const etat = el('div', '', null, {className: 'discret'});
-  Object.keys(NOMS).filter(k => d.moi[k]).forEach(k => {
+  Object.keys(NOMS).filter(k => d.moi[k] && !d.moi.reserve.includes(k)).forEach(k => {
     const l = el('label', '', c, {className: 'coche'});
     coches[k] = el('input', '', l, {type: 'checkbox', checked: a.jePartage[k]});
     el('span', ' ' + (k === 'msg' ? d.moi.appli : NOMS[k]), l);
@@ -728,16 +801,11 @@ async function pdfQR(ev, qr, invitation) {
 }
 
 /* ---------- Accès personnel : QR code à télécharger et raccourci ---------- */
-function accesPerso(adresse, message, parent) {
+function accesPerso(adresse, message, parent, contact) {
   const bloc = el('div', '', parent);
-  bouton('Copier mon lien', bloc, () => {
-    const champ = el('input', '', bloc, {value: adresse, readOnly: true});
-    champ.select();
-    const ok = document.execCommand('copy');
-    if (ok) champ.remove();
-    alert(ok ? 'Lien copié.' : 'Sélectionne le lien affiché pour le copier.');
-  });
-  partager(adresse, message, bloc, null, 'Me renvoyer mon lien');
+  copiable(adresse, bloc);
+  partager(adresse, message, bloc, contact || null, 'Me renvoyer mon lien');
+  bloc.querySelector('button').classList.add('large');
 }
 
 /** Pour l'admin : le lien d'une personne, prêt à lui être renvoyé. */
@@ -765,11 +833,16 @@ function lienAEnvoyer(zone, adresse, message, contact) {
   zone.querySelector('button').click();  // les choix d'envoi sont affichés directement
 }
 
-/** Envoi par l'appli, après confirmation. */
+/** Envoi par l'appli, en un clic. nom vide : envoi à soi-même. */
 function courriel(nom, fonction, args) {
-  return () => {
-    if (confirm('Envoyer ce lien par e-mail à ' + nom + ' ?')) appel(fonction, args, () => alert('E-mail envoyé à ' + nom + '.'));
-  };
+  return (adresse, fin) => appel(fonction, args.concat([adresse || '']), () => {
+    if (fin) fin();
+    alert(adresse ? 'E-mail envoyé à ' + adresse + '.' : nom ? 'E-mail envoyé à ' + nom + '.' : 'E-mail envoyé à ton adresse.');
+  });
+}
+/** Lien d'événement ou d'invitation : l'admin saisit l'adresse, l'envoi part du compte de l'Étincel'. */
+function courrielLien(adresse, message) {
+  return {mailConnu: false, courriel: (adr, fin) => appel('adminPartagerLien', [P.admin, adr, adresse, message], () => { if (fin) fin(); alert('E-mail envoyé à ' + adr + '.'); })};
 }
 
 /* ---------- Administration ---------- */
@@ -782,7 +855,7 @@ function admin() {
   appel('adminListe', [P.admin], data => {
     app.textContent = '';
     const role = data.principal ? 'Mon accès admin' : 'Mon accès co-admin';
-    definirAcces(role, P.url + '?api=' + P.api + '&admin=' + P.admin, role + ', à garder pour moi :');
+    definirAcces(role, P.url + '?api=' + P.api + '&admin=' + P.admin, role + ', à garder pour moi :', {courriel: courriel('', 'envoyerMonAcces', [P.admin]), mailConnu: data.moiMail});
     const ev = data.evenements.filter(x => x.id === ouvertId)[0];
     const pers = ev && persId ? ev.participants.filter(x => x.id === persId)[0] : null;
     if (pers) return persVue === 'partage' ? pagePartagePers(data, ev, pers) : pageGererPers(data, ev, pers);
@@ -815,13 +888,13 @@ function montrerPanneau(nom) {
   if (panneauOuvert === 'profil' && ACCES) {
     const carte = el('div', '', panneau, {className: 'carte'});
     el('h3', ACCES.titre, carte);
-    accesPerso(ACCES.adresse, ACCES.message, carte);
+    accesPerso(ACCES.adresse, ACCES.message, carte, ACCES.contact);
   }
 }
 bReglages.onclick = () => montrerPanneau('reglages');
 bProfil.onclick = () => montrerPanneau('profil');
-function definirAcces(titre, adresse, message) {
-  ACCES = {titre, adresse, message};
+function definirAcces(titre, adresse, message, contact) {
+  ACCES = {titre, adresse, message, contact};
   bProfil.hidden = false;
   if (panneauOuvert === 'profil') { panneauOuvert = ''; montrerPanneau('profil'); }
 }
@@ -880,12 +953,6 @@ function liste(data) {
   el('h2', data.principal ? 'Mes événements' : 'Événements de ' + data.nom);
   const bNouveau = data.peutCreer ? bouton('+ Nouvel événement', app, () => { fNouveau.hidden = !fNouveau.hidden; voyant(bNouveau, {firstChild: !fNouveau.hidden}); }) : null;
   const fNouveau = el('div', '', app, {hidden: true});
-  if (data.maj) {
-    const m = el('div', '', app, {className: 'carte alerte'});
-    el('h3', 'Mise à jour disponible : version ' + data.maj.version, m);
-    el('p', data.maj.notes, m);
-    if (/^https:\/\//.test(data.maj.lien)) el('a', 'Voir les nouveaux fichiers', m, {href: data.maj.lien, target: '_blank', rel: 'noopener'});
-  }
   data.signalements.forEach(s => signalement(data, s));
   if (!data.evenements.length) el('p', 'Aucun événement pour l\'instant.');
   data.evenements.forEach(ev => {
@@ -902,6 +969,17 @@ function liste(data) {
       : jour(ev.date) + ' · ' + ETATS[ev.etat] + ' · inscriptions : ' + ev.participants.length +
       (ev.demandes.length ? ' · demandes co-admin à valider : ' + ev.demandes.length : ''), c);
   });
+  if (data.version) {  // version du script, et mise à jour disponible (admin principal·e)
+    const v = el('p', '', app, {className: 'discret', style: 'text-align:center;margin:34px 0 8px;line-height:1.7'});
+    if (data.maj) {
+      v.append('Version actuelle du script : '); el('b', 'v' + data.version, v); v.append(document.createElement('br'));
+      v.append('Version disponible : '); el('b', 'v' + data.maj.version, v); v.append(' · ');
+      el('a', 'Mettre à jour', v, {href: 'installer.html#maj', target: '_blank', rel: 'noopener', style: 'font-weight:700'});
+    } else {
+      v.append('Version du script : '); el('b', 'v' + data.version, v);
+      if (data.principal) v.append(' · à jour ✓');
+    }
+  }
   if (!data.peutCreer) return;
   const f = el('div', '', fNouveau, {className: 'carte'});
   el('h3', 'Nouvel événement', f);
@@ -1147,7 +1225,8 @@ function pagePartage(data, ev) {
   const tete = el('div', '', app, {className: 'entete'});
   el('h2', nomDate(ev), tete);
   el('p', 'QR code à poser sur la table', app, {className: 'discret'});
-  qrGrand(app, P.url + '?api=' + P.api + '&e=' + ev.id, {entete: tete, message: ev.mode === 'collecte' ? 'Laisse tes coordonnées à ' + ev.structure + ' :' : 'Rejoins l\'Étincel\' « ' + nomDate(ev).replace(/ \((.*)\)$/, ' du $1') + ' » :', pdf: qr => pdfQR(ev, qr)});
+  const msgEv = ev.mode === 'collecte' ? 'Laisse tes coordonnées à ' + ev.structure + ' :' : 'Rejoins l\'Étincel\' « ' + nomDate(ev).replace(/ \((.*)\)$/, ' du $1') + ' » :';
+  qrGrand(app, P.url + '?api=' + P.api + '&e=' + ev.id, {entete: tete, message: msgEv, contact: courrielLien(P.url + '?api=' + P.api + '&e=' + ev.id, msgEv), pdf: qr => pdfQR(ev, qr)});
 }
 
 /** Roue dentée d'un·e participant·e : données, suspension, exclusion, suppression. */
@@ -1190,7 +1269,7 @@ function pagePartagePers(data, ev, p) {
   appel('adminContact', [P.admin, ev.id, p.id], c => {
     qrGrand(zone, P.url + '?api=' + P.api + '&p=' + p.id, {nom: p.nom,
       message: 'Lien personnel pour l\'Étincel\' de ' + ev.nom + ' du ' + jour(ev.date) + '. Ne le partage avec personne, il est individuel.',
-      contact: {tel: c.tel, appli: c.appli, msg: c.msg, courriel: c.mail && courriel(p.nom, 'adminEnvoyerLien', [P.admin, ev.id, p.id])},
+      contact: {tel: c.tel, appli: c.appli, msg: c.msg, courriel: courriel(p.nom, 'adminEnvoyerLien', [P.admin, ev.id, p.id]), mailConnu: !!c.mail},
       note: 'Lien personnel de ' + p.nom + ' : montre-le-lui directement, sans le laisser affiché.'});
   });
   const e = el('div', '', app, {className: 'carte'});
@@ -1211,8 +1290,9 @@ function carteInvitation(ev) {
   const tete = el('div', '', c, {className: 'entete'});
   el('h3', 'QR code pour les co-admins', tete);
   el('p', 'À montrer aux futur·es co-admins uniquement. Chaque demande est à valider avant de donner accès.', c, {className: 'discret'});
+  const msgInv = 'Invitation co-admin pour l\'Étincel\' « ' + ev.nom + ' du ' + jour(ev.date) + ' » :';
   qrGrand(c, P.url + '?api=' + P.api + '&e=' + ev.id + '&invite=' + ev.invitation, {entete: tete,
-    message: 'Invitation co-admin pour l\'Étincel\' « ' + ev.nom + ' du ' + jour(ev.date) + ' » :', pdf: qr => pdfQR(ev, qr, true)});
+    message: msgInv, contact: courrielLien(P.url + '?api=' + P.api + '&e=' + ev.id + '&invite=' + ev.invitation, msgInv), pdf: qr => pdfQR(ev, qr, true)});
   ev.demandes.forEach(d => {
     const l = el('div', '', c);
     el('b', 'Demande de ' + d.nom, l);
@@ -1262,7 +1342,7 @@ function coAdmins(data, ev) {
       if (window.QRCode) new QRCode(qr, {text: adresse, width: 220, height: 220});
       el('p', 'Ce QR code est réservé à ' + a.nom + '. Merci de le lui montrer directement, sans l\'imprimer ni le laisser affiché.', zone, {className: 'discret'});
       copiable(adresse, zone);
-      partager(adresse, 'Ton accès personnel co-admin pour « ' + ev.nom + ' », à garder pour toi :', zone);
+      partager(adresse, 'Ton accès personnel co-admin pour « ' + ev.nom + ' », à garder pour toi :', zone, {mailConnu: !!a.mailOk, courriel: courriel(a.nom, 'adminEnvoyerAcces', [P.admin, ev.id, a.cle])});
       voyant(bQr, zone);
     }); }
     const envoi = el('div', '', null);
@@ -1270,7 +1350,7 @@ function coAdmins(data, ev) {
       if (envoi.firstChild) { envoi.textContent = ''; return voyant(bLienCo, envoi); }
       lienAEnvoyer(envoi, P.url + '?api=' + P.api + '&admin=' + a.cle,
         'Accès personnel co-admin pour « ' + ev.nom + ' ». Ne le partage avec personne, il est individuel.',
-        {tel: a.tel, courriel: a.mail && courriel(a.nom, 'adminEnvoyerAcces', [P.admin, ev.id, a.cle])});
+        {tel: a.tel, mailConnu: !!a.mailOk, courriel: courriel(a.nom, 'adminEnvoyerAcces', [P.admin, ev.id, a.cle])});
       voyant(bLienCo, envoi);
     }); }
     const edition = el('div', '', null);
@@ -1315,6 +1395,15 @@ function coAdmins(data, ev) {
 }
 
 if (P.admin) admin();
+else if (P.p && P.r !== undefined) {  // lien de l'e-mail « J'ai déjà participé » : inscription à l'événement + liste de toutes les Étincel'
+  appel('rejoindreEvenement', [P.p, P.r], d => {
+    if (P.r) memoire('profil_' + P.r, d.token);
+    if (typeof ajouterListe === 'function' && typeof accueil === 'function') {
+      d.liste.slice().reverse().forEach(x => ajouterListe({api: P.api, t: 'p', id: x.id, nom: x.nom, moi: x.moi, debut: x.debut, fin: x.fin}));
+      history.replaceState(null, '', P.url + '?api=' + P.api + '&api=' + P.api + '&liste=1'); accueil(); finSplash();
+    } else profil(d.token);
+  });
+}
 else if (P.p) profil(P.p);
 else if (P.e && P.invite) rejoindre();
 else if (P.e) {
