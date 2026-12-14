@@ -229,7 +229,7 @@ async function annoncer(role, mode) {
       if (typeof x.titre !== 'string' && typeof x.texte !== 'string') return false;
       if (!Array.isArray(x.roles) || !x.roles.includes(role)) return false;
       if (Array.isArray(x.langues) && x.langues.length && !x.langues.includes(langue)) return false;
-      if (Array.isArray(x.modes) && x.modes.length && !x.modes.includes(mode)) return false;
+      if (Array.isArray(x.modes) && x.modes.length && mode && !x.modes.includes(mode)) return false;
       if (date(x.debut) && jour < x.debut) return false;
       if (date(x.fin) && jour > x.fin) return false;
       const n = Number(x.affichages);
