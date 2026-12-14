@@ -984,7 +984,7 @@ function admin() {
     if (pers) return persVue === 'partage' ? pagePartagePers(data, ev, pers) : pageGererPers(data, ev, pers);
     persId = '';
     if (ev && vue === 'partage') pagePartage(data, ev);
-    else if (ev && vue === 'participants' && ev.mode !== 'collecte') pageParticipants(data, ev);
+    else if (ev && vue === 'participants') ev.mode === 'collecte' ? pageContacts(data, ev) : pageParticipants(data, ev);
     else if (ev) fiche(data, ev);
     else liste(data);
   });
@@ -1090,7 +1090,7 @@ function liste(data) {
     titre.onclick = ouvrir;
     if (ev.demandes.length) el('span', '', titre, {className: 'puce', title: 'Co-admin à valider'}).setAttribute('aria-label', 'Co-admin à valider');
     const act = el('div', '', tete, {className: 'actions'});
-    if (ev.mode !== 'collecte') rond('groupe', 'Participant·es', act, () => { ouvertId = ev.id; vue = 'participants'; persId = ''; admin(); });
+    rond('groupe', ev.mode === 'collecte' ? 'Contacts collectés' : 'Participant·es', act, () => { ouvertId = ev.id; vue = 'participants'; persId = ''; admin(); });
     rond('partager', 'Partager (QR code à poser sur la table)', act, () => { ouvertId = ev.id; vue = 'partage'; persId = ''; admin(); });
     rond('roue', 'Réglages de l\'événement', act, ouvrir);
     el('div', ev.mode === 'collecte' ? 'Collecte · ' + (ev.date ? jour(ev.date) : 'sans date') + ' · contacts : ' + ev.participants.length
@@ -1287,13 +1287,18 @@ function toutSupprimer(ev) {
 }
 
 /** Événement en mode collecte : les contacts recueillis, sans liste de participant·es côté public. */
-function ficheCollecte(data, ev) {
+/** Page « Contacts collectés » d'un événement de type collecte : rappel de conservation, liste, Excel. */
+function pageContacts(data, ev) {
   flecheRetour(() => { ouvertId = ''; vue = ''; admin(); }, 'Retour à mes événements');
-  const tete = el('div', '', app, {className: 'entete'});
-  el('h2', nomDate(ev), tete);
-  const act = el('div', '', tete, {className: 'actions'});
-  rond('partager', 'Partager (QR code à poser sur le stand)', act, () => { vue = 'partage'; admin(); });
+  el('h2', nomDate(ev));
   el('p', 'Collecte de contacts · ' + (ev.date ? jour(ev.date) : 'sans date') + ' · structure : ' + ev.structure, app, {className: 'discret'});
+  // Le rappel passe au-dessus de la liste.
+  const plusAncien = ev.participants.map(p => p.cree).filter(Boolean).sort()[0];
+  const rap = el('div', '', app, {className: 'carte', style: 'background:#fff8e7;border-color:#e2c28b'});
+  el('b', 'Rappel : ', rap);
+  rap.append(ev.conservation ? 'les contacts sont effacés automatiquement au bout de ' + ev.conservation + ' mois.'
+    : 'aucune durée de conservation n\'est fixée. Pense à supprimer les contacts quand tu n\'en as plus besoin.');
+  if (plusAncien) rap.append(' Le plus ancien date du ' + jour(plusAncien.slice(0, 10)) + '.');
   const g = el('div', '', app, {className: 'carte'});
   const entete = el('div', '', g, {className: 'entete'});
   el('h3', 'Contacts collectés', entete);
@@ -1313,12 +1318,15 @@ function ficheCollecte(data, ev) {
     rond('poubelle', 'Supprimer ' + p.nom, ac, () => confirmerSuppr(l, p));
   });
   if (ev.participants.length) bouton('Tout supprimer', g, () => toutSupprimer(ev), 'danger');
-  const plusAncien = ev.participants.map(p => p.cree).filter(Boolean).sort()[0];
-  const rap = el('div', '', app, {className: 'carte', style: 'background:#fff8e7;border-color:#e2c28b'});
-  el('b', 'Rappel : ', rap);
-  rap.append(ev.conservation ? 'les contacts sont effacés automatiquement au bout de ' + ev.conservation + ' mois.'
-    : 'aucune durée de conservation n\'est fixée. Pense à supprimer les contacts quand tu n\'en as plus besoin.');
-  if (plusAncien) rap.append(' Le plus ancien date du ' + jour(plusAncien.slice(0, 10)) + '.');
+}
+
+function ficheCollecte(data, ev) {
+  flecheRetour(() => { ouvertId = ''; vue = ''; admin(); }, 'Retour à mes événements');
+  const tete = el('div', '', app, {className: 'entete'});
+  el('h2', nomDate(ev), tete);
+  const act = el('div', '', tete, {className: 'actions'});
+  rond('partager', 'Partager (QR code à poser sur le stand)', act, () => { vue = 'partage'; admin(); });
+  el('p', 'Collecte de contacts · ' + (ev.date ? jour(ev.date) : 'sans date') + ' · structure : ' + ev.structure, app, {className: 'discret'});
   const id = el('div', '', app, {className: 'carte'});
   el('div', 'Nom et date', id, {className: 'sous', style: 'margin-top:0'});
   const nomEv = el('input', '', id, {value: ev.nom, maxLength: 80});
