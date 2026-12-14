@@ -206,6 +206,74 @@ function finSplash() {
   if (s && t) { s.innerHTML = t.innerHTML.trim().replace(/width="1200" height="1200"/, 'width="300" height="300"') + '<div class="marque">Étincel\'</div>'; }
   setTimeout(finSplash, 8000);
 })();
+/* ---------- Messages du fondateur (pop-up) ----------
+   Lus dans messages.json. Si le fichier est absent, illisible ou invalide, on ne montre rien et on ne dit rien. */
+const annonceFaite = {};
+const COULEURS_MESSAGE = {theme: 'var(--bt)', orange: '#c2410c', turquoise: '#0b7fa6', violet: '#7e22ce', rouge: '#b91c1c'};
+function aujourdhuiLocal() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+async function annoncer(role, mode) {
+  try {
+    if (annonceFaite[role] || typeof fetch !== 'function') return;
+    annonceFaite[role] = true;
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const minuteur = ctl ? setTimeout(() => ctl.abort(), 4000) : 0;
+    const rep = await fetch('messages.json', {cache: 'no-store', signal: ctl ? ctl.signal : undefined});
+    if (minuteur) clearTimeout(minuteur);
+    if (!rep.ok) return;
+    const liste = (await rep.json()).messages;
+    if (!Array.isArray(liste)) return;
+    const jour = aujourdhuiLocal(), langue = String(document.documentElement.lang || 'fr').slice(0, 2);
+    const date = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+    const m = liste.slice(0, 30).find(x => {
+      if (!x || typeof x !== 'object' || x.actif !== true || typeof x.id !== 'string' || !/^[\w-]{1,40}$/.test(x.id)) return false;
+      if (typeof x.titre !== 'string' && typeof x.texte !== 'string') return false;
+      if (!Array.isArray(x.roles) || !x.roles.includes(role)) return false;
+      if (Array.isArray(x.langues) && x.langues.length && !x.langues.includes(langue)) return false;
+      if (Array.isArray(x.modes) && x.modes.length && !x.modes.includes(mode)) return false;
+      if (date(x.debut) && jour < x.debut) return false;
+      if (date(x.fin) && jour > x.fin) return false;
+      const n = Number(x.affichages);
+      if (n > 0) { let vus = 0; try { vus = Number(localStorage.getItem('etincel_msg_' + x.id)) || 0; } catch (e) {} if (vus >= n) return false; }
+      return true;
+    });
+    if (!m) return;
+    try { localStorage.setItem('etincel_msg_' + m.id, String((Number(localStorage.getItem('etincel_msg_' + m.id)) || 0) + 1)); } catch (e) {}
+    montrerMessage(m);
+  } catch (e) { /* aucun message : on ne dérange personne */ }
+}
+function montrerMessage(m) {
+  const fond = document.createElement('div');
+  fond.setAttribute('role', 'dialog'); fond.setAttribute('aria-modal', 'true');
+  fond.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px';
+  const couleur = COULEURS_MESSAGE[m.couleur] || COULEURS_MESSAGE.theme;
+  const carte = document.createElement('div');
+  carte.style.cssText = 'background:#fff;color:#3d1f14;border-radius:18px;padding:20px 18px 16px;max-width:420px;width:100%;position:relative;box-shadow:0 10px 30px rgba(0,0,0,.35);max-height:85vh;overflow:auto';
+  const fermer = () => fond.remove();
+  const x = document.createElement('button');
+  x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Fermer');
+  x.style.cssText = 'position:absolute;right:6px;top:2px;width:36px;height:36px;padding:0;margin:0;background:none;color:#888;font-size:26px;border:0;box-shadow:none';
+  x.onclick = fermer; carte.append(x);
+  if (typeof m.titre === 'string' && m.titre.trim()) { const t = document.createElement('h3'); t.textContent = m.titre.slice(0, 120); t.style.cssText = 'margin:0 28px 8px 0;color:' + couleur; carte.append(t); }
+  if (typeof m.texte === 'string' && m.texte.trim()) { const p = document.createElement('p'); p.textContent = m.texte.slice(0, 600); p.style.cssText = 'margin:0 0 12px;white-space:pre-wrap;line-height:1.45'; carte.append(p); }
+  const b = m.bouton;
+  if (b && b.actif === true && typeof b.lien === 'string' && typeof b.texte === 'string' && b.texte.trim()) {
+    let u = null; try { u = new URL(b.lien); } catch (e) {}
+    if (u && u.protocol === 'https:') {
+      const a = document.createElement('a');
+      a.href = u.href; a.textContent = b.texte.slice(0, 40); a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.style.cssText = 'display:block;text-align:center;background:' + couleur + ';color:#fff;border-radius:999px;padding:11px;font-weight:700;text-decoration:none;margin:6px 0';
+      a.onclick = () => setTimeout(fermer, 100); carte.append(a);
+    }
+  }
+  const f = document.createElement('button');
+  f.type = 'button'; f.textContent = 'Fermer'; f.onclick = fermer;
+  f.style.cssText = 'display:block;width:100%;margin:6px 0 0;background:none;color:#8a6455;box-shadow:none;border:0';
+  carte.append(f); fond.append(carte);
+  fond.onclick = e => { if (e.target === fond) fermer(); };
+  document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { fermer(); document.removeEventListener('keydown', esc); } });
+  document.body.append(fond);
+}
+
 /* ---------- Préférences personnelles (couleurs, taille du texte), gardées sur cet appareil ---------- */
 const PREFS = 'etincel_prefs';
 const lirePrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS) || '{}') || {}; } catch (e) { return {}; } };
@@ -436,6 +504,7 @@ function titreChamp(parent, titre) {
 /** cle : clé d'admin quand une personne de l'équipe s'ajoute aux participant·es. */
 function formulaire(eventId, cle) {
   appel('infosEvenement', [eventId], ev => {
+    annoncer('participant', ev.mode);
     app.textContent = '';
     retourGestion();
     el('h2', nomDate(ev));
@@ -596,6 +665,7 @@ function rejoindre() {
 /* ---------- Profil ---------- */
 function profil(token, nouveau) {
   appel('monProfil', [token], d => {
+    annoncer('participant', d.event.mode);
     app.textContent = '';
     retourGestion();
     if (!P.admin && typeof accueil === 'function') flecheRetour(() => accueil(), 'Retour à mes Étincel\'');
@@ -996,6 +1066,7 @@ function reglages(parent) {
 }
 
 function liste(data) {
+  annoncer(data.principal ? 'admin' : 'coadmin', '');
   el('h2', data.principal ? 'Mes événements' : 'Événements de ' + data.nom);
   const bNouveau = data.peutCreer ? bouton('+ Nouvel événement', app, () => { fNouveau.hidden = !fNouveau.hidden; voyant(bNouveau, {firstChild: !fNouveau.hidden}); }) : null;
   const fNouveau = el('div', '', app, {hidden: true});
