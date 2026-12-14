@@ -18,6 +18,16 @@
   :root[data-theme=turquoise]{--fond:#eef8fd;--texte:#0f2f3d;--titre:#0a6a8c;--titre2:#08506b;--bt:#0b7fa6;--bt2:#075a78;--bord:#b9e0f0;--bord2:#8ccbe3;--discret:#4d7a8c;--pale:#d2eef9;--pale2:#b9e0f0}
   :root[data-theme=violet]{--fond:#f8f3ff;--texte:#2e1a47;--titre:#6b21a8;--titre2:#4c1d95;--bt:#7e22ce;--bt2:#4c1d95;--bord:#e2d0f7;--bord2:#cdb0ee;--discret:#77608f;--pale:#eadcfb;--pale2:#e2d0f7}
 
+  [hidden]{display:none!important}
+  body.est-admin::after{content:"ADMIN";position:fixed;top:7px;left:0;z-index:50;background:#2f3437;color:#fff;font:700 11px/1 system-ui,sans-serif;letter-spacing:1.5px;padding:5px 9px;border-radius:0 0 6px 0}
+  .carte.cours{border:2px solid #f0a070;background:#fffaf4}
+  .carte.avenir{background:#eceae7;border-color:#d8d4cf}.carte.avenir h3{color:#7b746d}
+  .carte.passe{background:#f6ead9;border-color:#e8d5bb}
+  .et{width:46px;height:46px;flex:none;padding:0;margin:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#eceae7;border:1.5px solid #d8d4cf;box-shadow:none}
+  .et svg{width:40px;height:40px;filter:grayscale(1) opacity(.55)}
+  .et.on{background:#fffaf0;border-color:#ffcc20}.et.on svg,.et.rec svg{filter:none}
+  .et.rec{background:#fff0c9;border-color:#ffcc20;box-shadow:0 0 0 4px #ffe9a8}
+  .coord a{color:var(--bt);font-weight:600}
   body{font-family:system-ui,sans-serif;margin:0 auto;max-width:520px;padding:0 16px 24px;color:#3d1f14;background:var(--fond)}
   body::before{content:"";display:block;height:7px;margin:0 -16px 8px;box-shadow:0 1px 2px rgba(61,31,20,.2);background:linear-gradient(90deg,#000,#784f17,#5bcefa,#f5a9b8,#fff) left/22% 100% no-repeat,linear-gradient(90deg,#ff4d4d,#ff6a3d,#ff8a2e,#ffab24,#ffcc20,#f2e52e,#bfe043,#7fd35a,#45c77c,#2bbfa8,#2bb4d0,#3a9de8,#4f7fee,#6a63e6,#8653d6,#a24cc4) right/77% 100% no-repeat}
   h2{color:var(--titre);margin:14px 0 6px} h3{margin:0 0 8px;color:var(--titre)}
@@ -145,7 +155,7 @@ function lireListe() {
   let l = [];
   try { l = JSON.parse(localStorage.getItem(LISTE) || '[]'); } catch (e) {}
   const limite = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-  return l.filter(x => x.t === 'a' || !x.fin || x.fin >= limite);  // une Étincel' terminée disparaît après 30 jours
+  return l.filter(x => x.t !== 'a' && (!x.fin || x.fin >= limite));  // les espaces admin ne sont jamais gardés sur l'appareil  // une Étincel' terminée disparaît après 30 jours
 }
 function ecrireListe(l) { try { localStorage.setItem(LISTE, JSON.stringify(l)); } catch (e) {} }
 function ajouterListe(x) {
@@ -153,7 +163,7 @@ function ajouterListe(x) {
 }
 function memoriserListe(nom, a, r) {
   if (nom === 'monProfil' && r && r.event) ajouterListe({api: P.api, t: 'p', id: a[0], nom: r.event.nom, moi: r.moi.nom, debut: r.event.debut, fin: r.event.fin});
-  if (nom === 'adminListe' && r) ajouterListe({api: P.api, t: 'a', id: a[0], nom: 'Espace admin', moi: r.nom || ''});
+
 }
 function accueil() {
   app.textContent = '';
@@ -229,6 +239,23 @@ if (window.matchMedia('(min-width:700px) and (hover:hover) and (pointer:fine)').
   document.querySelector('.marque').style.fontSize = '58px';
 }
 const app = document.getElementById('app');
+const ETINCELLE = '<svg viewBox="215 105 130 130" aria-hidden="true"><defs><radialGradient id="lueur2"><stop offset="0" stop-color="#FFC83D" stop-opacity="0.5"/><stop offset="1" stop-color="#FFC83D" stop-opacity="0"/></radialGradient></defs><g class="etincelle"><circle cx="276" cy="160" r="65" fill="url(#lueur2)"/><path d="M290.6 159.2 Q302.0 164.1 316.6 161.4" fill="none" stroke="#E9B01A" stroke-width="2.8" stroke-linecap="round"/><path d="M287.8 168.6 Q301.5 176.3 314.4 186.5" fill="none" stroke="#F7842B" stroke-width="3.1" stroke-linecap="round"/><path d="M283.8 172.4 Q285.6 182.8 294.4 193.4" fill="none" stroke="#E9B01A" stroke-width="2.8" stroke-linecap="round"/><path d="M279.3 174.3 Q284.4 184.9 287.0 199.0" fill="none" stroke="#E9B01A" stroke-width="2.7" stroke-linecap="round"/><path d="M269.5 173.4 Q256.8 189.2 250.5 207.3" fill="none" stroke="#E9B01A" stroke-width="2.4" stroke-linecap="round"/><path d="M263.4 168.2 Q243.7 176.5 228.3 188.8" fill="none" stroke="#F7842B" stroke-width="3.1" stroke-linecap="round"/><path d="M261.9 165.4 Q246.7 178.8 228.0 183.4" fill="none" stroke="#E9B01A" stroke-width="2.5" stroke-linecap="round"/><path d="M261.9 154.3 Q254.6 153.5 243.9 148.3" fill="none" stroke="#E9B01A" stroke-width="3.0" stroke-linecap="round"/><path d="M265.0 149.6 Q261.1 141.0 250.8 133.0" fill="none" stroke="#E9B01A" stroke-width="2.5" stroke-linecap="round"/><path d="M269.9 146.2 Q265.0 137.3 260.1 124.7" fill="none" stroke="#F7842B" stroke-width="3.1" stroke-linecap="round"/><path d="M277.5 145.1 Q273.2 131.4 277.3 115.9" fill="none" stroke="#E9B01A" stroke-width="2.5" stroke-linecap="round"/><path d="M286.0 149.1 Q298.8 141.1 309.0 128.4" fill="none" stroke="#E9B01A" stroke-width="2.9" stroke-linecap="round"/><path d="M289.7 154.8 Q308.9 141.4 329.3 136.5" fill="none" stroke="#E9B01A" stroke-width="3.2" stroke-linecap="round"/><path d="M270.8 158.9 Q278.1 147.7 291.6 77.7 Q278.1 147.7 280.6 160.8Z" fill="#E9B01A"/><path d="M280.6 160.8 Q273.4 172.1 263.5 223.8 Q273.4 172.1 270.8 158.9Z" fill="#E9B01A"/><path d="M276.7 155.0 Q287.9 162.3 330.4 171.0 Q287.9 162.3 274.7 164.8Z" fill="#E9B01A"/><path d="M274.9 164.8 Q263.5 157.9 208.4 149.1 Q263.5 157.9 276.5 154.9Z" fill="#E9B01A"/><circle cx="275.7" cy="159.9" r="8" fill="#FFE9A3" stroke="#E9B01A" stroke-width="2.5"/></g></svg>';
+/** Coordonnée reçue : lien actif (e-mail, appel, SMS, messagerie) ou texte à copier. */
+function coordonnee(k, v, appli, parent) {
+  const l = el('div', '', parent, {className: 'coord'});
+  const lien = (texte, href) => el('a', texte, l, {href: href});
+  const chiffres = v.replace(/[^\d+]/g, '');
+  if (k === 'mail') lien(v, 'mailto:' + v);
+  else if (k === 'tel') { l.append(v + ' · '); lien('Appeler', 'tel:' + chiffres); l.append(' · '); lien('SMS', 'sms:' + chiffres); }
+  else {
+    const nom = appli || 'Messagerie';
+    l.append(nom + ' : ');
+    const pseudo = v.replace(/^@/, '');
+    if (nom === 'Telegram' && /^\w+$/.test(pseudo)) lien(v, 'https://t.me/' + pseudo);
+    else if (nom === 'Snapchat' && /^[\w.-]+$/.test(pseudo)) lien(v, 'https://www.snapchat.com/add/' + pseudo);
+    else { const s = el('a', v, l, {href: '#', title: 'Copier'}); s.onclick = e => { e.preventDefault(); s.textContent = v + (copier(v) ? ' ✓ copié' : ''); }; }
+  }
+}
 const NOMS = {mail: 'E-mail', tel: 'Téléphone', msg: 'Messagerie'};
 
 function el(tag, texte, parent, attrs) {
@@ -530,10 +557,8 @@ function merciCollecte(ev) {
   const contacts = [ev.smail, ev.stel].filter(Boolean);
   if (contacts.length) el('div', '', c, {className: 'discret'}).innerHTML = contacts.map(x => x.replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[ch]))).join('<br>');
   el('button', 'À bientôt', app, {className: 'large'}).onclick = () => {
-    app.textContent = '';
-    el('h2', 'À bientôt !');
-    el('p', 'Tu peux fermer cette page.', app, {className: 'discret'});
-    logoBas(app);
+    window.close();  // ne ferme que les onglets ouverts par un lien ou un scan : sinon on revient à l'accueil
+    setTimeout(() => { if (typeof accueil === 'function') location.href = location.pathname + (P.api ? '?api=' + P.api + '&liste=1' : ''); else app.textContent = 'Tu peux fermer cette page.'; }, 300);
   };
   logoBas(app);
 }
@@ -616,9 +641,26 @@ function profil(token, nouveau) {
     versListe = el('div', '', app);
     d.autres.slice().sort((x, y) => (y.invite ? 1 : 0) - (x.invite ? 1 : 0)).forEach(a => {
       const c = el('div', '', app, {className: 'carte'});
-      const titre = el('h3', a.nom, c);
+      const teteP = el('div', '', c, {style: 'display:flex;align-items:center;gap:8px'});
+      const titre = el('h3', a.nom, teteP, {style: 'flex:1;margin:0'});
       if (a.invite) el('span', '', titre, {className: 'puce', title: 'Invitation'});
       if (a.pronoms) el('span', a.pronoms, titre, {className: 'pronoms'});
+      const mesC = Object.keys(NOMS).filter(k => d.moi[k] && !d.moi.reserve.includes(k));
+      const choisi = Object.values(a.jePartage || {}).some(Boolean), reciproque = Object.keys(a.partage || {}).length > 0;
+      if (d.event.etat !== 'clos' && !a.pause && !d.moi.pause && !d.moi.suspendu && (mesC.length || choisi)) {
+        const et = el('button', '', teteP, {type: 'button', className: 'et' + (reciproque ? ' rec' : choisi ? ' on' : ''),
+          title: choisi ? 'Retirer ma demande' : 'Je veux être en relation avec ' + a.nom});
+        et.setAttribute('aria-label', et.title);
+        et.innerHTML = ETINCELLE;
+        et.onclick = () => {
+          const v = choisi ? {} : Object.fromEntries(mesC.map(k => [k, true]));
+          if (!choisi && d.event.mode === 'lumiere' && !a.invite && !confirm(a.nom + ' verra que tu as pensé à iel (ton prénom ou pseudo) et choisira de répondre ou non. Continuer ?')) return;
+          appel('enregistrerChoix', [token, a.ref, v], () => profil(token));
+        };
+      }
+      if (choisi && !reciproque && !a.attente) el('p', d.event.etat === 'attente'
+        ? 'Choix enregistré : les coordonnées s\'afficheront à l\'ouverture si c\'est réciproque.'
+        : 'Choix enregistré : en attente de réciprocité.', c, {className: 'discret'});
       if (a.invite) {
         el('p', a.nom + ' aimerait partager ses coordonnées avec toi.', c, {style: 'font-weight:600'});
         const mesCoord = Object.keys(NOMS).filter(k => d.moi[k] && !d.moi.reserve.includes(k));
@@ -628,7 +670,7 @@ function profil(token, nouveau) {
         el('button', 'Pas pour l\'instant', c, {className: 'danger'}).onclick = () => appel('refuserInvitation', [token, a.ref], () => profil(token));
       }
       if (a.pause) el('p', 'En pause : ne souhaite pas être contactée pour l\'instant.', c, {className: 'discret'});
-      else if (d.event.etat === 'ouvert' && !d.moi.pause) partage(token, d, a, c);
+      else if (d.event.etat !== 'clos' && !d.moi.pause) partage(token, d, a, c);
       if (a.attente) {
         el('p', 'Proposition envoyée. En attente de réponse.', c, {className: 'discret'});
         el('button', 'Retirer ma proposition', c, {className: 'danger'}).onclick = () =>
@@ -646,7 +688,7 @@ function profil(token, nouveau) {
     });
     if (d.event.mode !== 'collecte' && Object.keys(NOMS).some(k => d.moi[k])) {  // contacts réservés aux admins, modifiables à tout moment
       const cr = el('div', '', app, {className: 'carte'});
-      el('b', 'Mes contacts', cr);
+      { const t = el('b', d.moi.nom + ' ', cr); el('span', '(MOI)', t, {style: 'color:#000'}); }
       el('p', 'Cadenas fermé : réservé aux admins, jamais proposé aux participant·es.', cr, {className: 'discret'});
       const etats = {};
       Object.keys(NOMS).filter(k => d.moi[k]).forEach(k => {
@@ -668,17 +710,20 @@ function profil(token, nouveau) {
 
 function partage(token, d, a, c) {
   const recus = Object.keys(a.partage);
-  if (recus.length) recus.forEach(k => el('div', (k === 'msg' ? a.appli : NOMS[k]) + ' : ' + a.partage[k], c));
-  else el('div', 'Aucune coordonnée à afficher pour l\'instant.', c, {className: 'discret'});
-  el('p', 'Je partage avec cette personne :', c);
+  if (recus.length) recus.forEach(k => coordonnee(k, a.partage[k], a.appli, c));
+  else if (d.event.etat === 'ouvert') el('div', 'Aucune coordonnée à afficher pour l\'instant.', c, {className: 'discret'});
+  const mesC = Object.keys(NOMS).filter(k => d.moi[k] && !d.moi.reserve.includes(k));
+  if (!mesC.length) return;
+  const det = el('details', '', c, {style: 'margin-top:6px'});
+  el('summary', 'Choisir quoi partager', det, {className: 'discret'});
   const coches = {};
   const etat = el('div', '', null, {className: 'discret'});
-  Object.keys(NOMS).filter(k => d.moi[k] && !d.moi.reserve.includes(k)).forEach(k => {
-    const l = el('label', '', c, {className: 'coche'});
+  mesC.forEach(k => {
+    const l = el('label', '', det, {className: 'coche'});
     coches[k] = el('input', '', l, {type: 'checkbox', checked: a.jePartage[k]});
     el('span', ' ' + (k === 'msg' ? d.moi.appli : NOMS[k]), l);
   });
-  c.appendChild(etat);
+  det.appendChild(etat);
   Object.values(coches).forEach(x => x.onchange = () => {
     const v = {};
     Object.keys(coches).forEach(k => v[k] = coches[k].checked);
@@ -861,6 +906,7 @@ function admin() {
     if (pers) return persVue === 'partage' ? pagePartagePers(data, ev, pers) : pageGererPers(data, ev, pers);
     persId = '';
     if (ev && vue === 'partage') pagePartage(data, ev);
+    else if (ev && vue === 'participants' && ev.mode !== 'collecte') pageParticipants(data, ev);
     else if (ev) fiche(data, ev);
     else liste(data);
   });
@@ -955,16 +1001,19 @@ function liste(data) {
   const fNouveau = el('div', '', app, {hidden: true});
   data.signalements.forEach(s => signalement(data, s));
   if (!data.evenements.length) el('p', 'Aucun événement pour l\'instant.');
-  data.evenements.forEach(ev => {
-    const c = el('div', '', app, {className: 'carte'});
+  const rang = ev => ev.etat === 'attente' ? 1 : ev.etat === 'clos' ? 2 : 0;
+  const cle = ev => rang(ev) === 1 ? ev.debut : rang(ev) === 2 ? '' : (ev.fin || '9999');
+  data.evenements.slice().sort((x, y) => rang(x) - rang(y) || (rang(x) === 2 ? String(y.fin).localeCompare(String(x.fin)) : String(cle(x)).localeCompare(String(cle(y))))).forEach(ev => {
+    const c = el('div', '', app, {className: 'carte ' + ['cours', 'avenir', 'passe'][rang(ev)]});
     const tete = el('div', '', c, {className: 'entete'});
     const ouvrir = () => { ouvertId = ev.id; vue = 'gerer'; persId = ''; admin(); };
     const titre = el('h3', ev.nom, tete, {className: 'cliquable', title: 'Gérer cet événement'});
     titre.onclick = ouvrir;
     if (ev.demandes.length) el('span', '', titre, {className: 'puce', title: 'Co-admin à valider'}).setAttribute('aria-label', 'Co-admin à valider');
     const act = el('div', '', tete, {className: 'actions'});
-    rond('roue', 'Gérer', act, ouvrir);
+    if (ev.mode !== 'collecte') rond('groupe', 'Participant·es', act, () => { ouvertId = ev.id; vue = 'participants'; persId = ''; admin(); });
     rond('partager', 'Partager (QR code à poser sur la table)', act, () => { ouvertId = ev.id; vue = 'partage'; persId = ''; admin(); });
+    rond('roue', 'Réglages de l\'événement', act, ouvrir);
     el('div', ev.mode === 'collecte' ? 'Collecte · ' + (ev.date ? jour(ev.date) : 'sans date') + ' · contacts : ' + ev.participants.length
       : jour(ev.date) + ' · ' + ETATS[ev.etat] + ' · inscriptions : ' + ev.participants.length +
       (ev.demandes.length ? ' · demandes co-admin à valider : ' + ev.demandes.length : ''), c);
@@ -1034,13 +1083,47 @@ function signalement(data, s) {
   });
 }
 
+/** Page « Participant·es » d'un événement (bonhommes) : ma participation, export Excel, liste. */
+function pageParticipants(data, ev) {
+  flecheRetour(() => { ouvertId = ''; vue = ''; admin(); }, 'Retour à mes événements');
+  el('h2', nomDate(ev));
+  const moi = el('div', '', app, {className: 'carte'});
+  el('h3', 'Ma participation', moi);
+  if (ev.monProfil) bouton('Voir mon profil et mes partages', moi, () => profil(ev.monProfil));
+  else if (ev.etat !== 'clos') {
+    el('p', 'Tu peux aussi faire partie des participant·es. La mention (ORGA) apparaîtra après ton prénom ou pseudo.', moi, {className: 'discret'});
+    bouton('Participer à cette Étincel\'', moi, () => formulaire(ev.id, P.admin));
+  }
+
+  if (data.peutExcel && (ev.mention === 'suite' || ev.participants.some(p => p.suite))) {
+    const bx = bouton('', app, () => appel('adminExport', [P.admin, ev.id], l => exporter(ev, l)), 'large');
+    bx.innerHTML = svgIcone(ICONES.tableur).replace('<svg ', '<svg width="18" height="18" style="vertical-align:-3px;margin-right:6px" ') + 'Télécharger l\'Excel (accord donné)';
+  }
+  const g = el('div', '', app, {className: 'carte'});
+  const entete = el('div', '', g, {className: 'entete'});
+  el('h3', 'Participant.es', entete);
+  if (!ev.participants.length) el('p', 'Personne n\'est encore inscrit·e.', g, {className: 'discret'});
+  ev.participants.forEach(p => {
+    const l = el('div', '', g, {className: 'ligne'});
+    const haut = el('div', '', l, {className: 'entete'});
+    const ouvrirP = () => { persId = p.id; persVue = 'gerer'; admin(); };
+    el('b', p.nom, haut, {className: 'cliquable', title: 'Gérer ' + p.nom}).onclick = ouvrirP;
+    const act = el('div', '', haut, {className: 'actions'});
+    rond('roue', 'Gérer ' + p.nom, act, ouvrirP);
+    rond('partager', 'Lien et QR code de ' + p.nom, act, () => { persId = p.id; persVue = 'partage'; admin(); });
+    rond('poubelle', 'Supprimer ' + p.nom, act, () => confirmerSuppr(l, p));
+    const bas = el('div', '', l, {className: 'discret'});
+    if (p.pronoms) el('span', p.pronoms + ' ', bas, {className: 'pronoms'});
+    if (p.suite) el('span', 'd\'accord pour les prochains événements ', bas, {className: 'pronoms'});
+    if (p.suspendu) { const s = el('span', '', bas, {className: 'pronoms', title: 'Suspendu·e pour cette Étincel\''}); s.innerHTML = svgIcone(ICONES.pause).replace('<svg ', '<svg width="13" height="13" style="vertical-align:-2px;margin:0 2px 0 6px" ') + 'suspendu·e'; }
+  });
+}
+
 function fiche(data, ev) {
   if (ev.mode === 'collecte') return ficheCollecte(data, ev);
   flecheRetour(() => { ouvertId = ''; vue = ''; admin(); }, 'Retour à mes événements');
   const tete = el('div', '', app, {className: 'entete'});
   el('h2', nomDate(ev), tete);
-  let versListe = null;
-  rond('groupe', 'Aller à la liste des participant·es', tete, () => versListe && versListe.scrollIntoView({behavior: 'smooth', block: 'start'}));
   el('p', 'État : ' + ETATS[ev.etat] + '. Contacts du ' + jour(ev.debut) + ' au ' + jour(ev.fin) + '.');
   if (ev.etat !== 'clos') {
     const id = el('div', '', app, {className: 'carte'});
@@ -1081,38 +1164,9 @@ function fiche(data, ev) {
   }
   data.signalements.filter(s => s.eventId === ev.id).forEach(s => signalement(data, s));
 
-  const moi = el('div', '', app, {className: 'carte'});
-  el('h3', 'Ma participation', moi);
-  if (ev.monProfil) bouton('Voir mon profil et mes partages', moi, () => profil(ev.monProfil));
-  else if (ev.etat !== 'clos') {
-    el('p', 'Tu peux aussi faire partie des participant·es. La mention (ORGA) apparaîtra après ton prénom ou pseudo.', moi, {className: 'discret'});
-    bouton('Participer à cette Étincel\'', moi, () => formulaire(ev.id, P.admin));
-  }
-
   coAdmins(data, ev);
   if (ev.etat !== 'clos') carteInvitation(ev);
 
-  const g = el('div', '', app, {className: 'carte'});
-  versListe = g;
-  const entete = el('div', '', g, {className: 'entete'});
-  el('h3', 'Participant.es', entete);
-  if (data.principal && (ev.mention === 'suite' || ev.participants.some(p => p.suite)))
-    rond('tableur', 'Exporter en Excel', entete, () => appel('adminExport', [P.admin, ev.id], l => exporter(ev, l)));
-  if (!ev.participants.length) el('p', 'Personne n\'est encore inscrit·e.', g, {className: 'discret'});
-  ev.participants.forEach(p => {
-    const l = el('div', '', g, {className: 'ligne'});
-    const haut = el('div', '', l, {className: 'entete'});
-    const ouvrirP = () => { persId = p.id; persVue = 'gerer'; admin(); };
-    el('b', p.nom, haut, {className: 'cliquable', title: 'Gérer ' + p.nom}).onclick = ouvrirP;
-    const act = el('div', '', haut, {className: 'actions'});
-    rond('roue', 'Gérer ' + p.nom, act, ouvrirP);
-    rond('partager', 'Lien et QR code de ' + p.nom, act, () => { persId = p.id; persVue = 'partage'; admin(); });
-    rond('poubelle', 'Supprimer ' + p.nom, act, () => confirmerSuppr(l, p));
-    const bas = el('div', '', l, {className: 'discret'});
-    if (p.pronoms) el('span', p.pronoms + ' ', bas, {className: 'pronoms'});
-    if (p.suite) el('span', 'd\'accord pour les prochains événements ', bas, {className: 'pronoms'});
-    if (p.suspendu) { const s = el('span', '', bas, {className: 'pronoms', title: 'Suspendu·e pour cette Étincel\''}); s.innerHTML = svgIcone(ICONES.pause).replace('<svg ', '<svg width="13" height="13" style="vertical-align:-2px;margin:0 2px 0 6px" ') + 'suspendu·e'; }
-  });
   if (data.principal) {
     bouton('Supprimer l\'événement', app, () => {
       if (confirm('Supprimer ' + ev.nom + ' et toutes ses données, contacts à recontacter compris ? Si tu en as besoin, pense à les exporter avant.'))
@@ -1359,6 +1413,10 @@ function coAdmins(data, ev) {
       const case_ = el('input', '', ligneCase, {type: 'checkbox', checked: !!a.creer});
       ligneCase.append(' Peut créer des événements');
       case_.onchange = () => appel('adminAutoriserCreation', [P.admin, a.cle, case_.checked], admin);
+      const ligneX = el('label', '', l, {style: 'display:block;margin:6px 0'});
+      const caseX = el('input', '', ligneX, {type: 'checkbox', checked: !!a.excel});
+      ligneX.append(' Peut télécharger l\'Excel des participant·es');
+      caseX.onchange = () => appel('adminAutoriserExcel', [P.admin, a.cle, caseX.checked], admin);
     }
     if (data.principal) { const bModCo = bouton('Modifier', l, () => {
       if (edition.firstChild) { edition.textContent = ''; return voyant(bModCo, edition); }
@@ -1394,7 +1452,7 @@ function coAdmins(data, ev) {
   bouton('Nommer co-admin', c, () => appel('adminAjouter', [P.admin, ev.id, nom.value, mail.value, false, tel.value], admin));
 }
 
-if (P.admin) admin();
+if (P.admin) { document.body.classList.add('est-admin'); admin(); }
 else if (P.p && P.r !== undefined) {  // lien de l'e-mail « J'ai déjà participé » : inscription à l'événement + liste de toutes les Étincel'
   appel('rejoindreEvenement', [P.p, P.r], d => {
     if (P.r) memoire('profil_' + P.r, d.token);
