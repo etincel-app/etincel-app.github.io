@@ -1,4 +1,4 @@
-const V = 'etincel-v26';
+const V = 'etincel-v31';
 const STATIQUES = ['./', 'index.html', 'manifest.json', 'icone-192.png', 'icone-512.png', 'favicon.ico', 'favicon-64.png', 'icone-apple-180.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(STATIQUES))); });
 self.addEventListener('activate', e => e.waitUntil(
