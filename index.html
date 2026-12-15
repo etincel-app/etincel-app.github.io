@@ -49,12 +49,18 @@
   .pronoms{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:999px;background:var(--pale);color:var(--titre2);font-size:13px;font-weight:500}
   .qr{margin:10px 0}
   .nomqr{margin:4px 0 2px;font-size:20px;color:var(--titre)}
-  .rond{width:40px;height:40px;padding:0;margin:4px 8px 4px 0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
+  .rond{width:40px;height:40px;min-width:40px;flex:0 0 40px;padding:0;margin:4px 8px 4px 0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
   .rond svg{width:20px;height:20px;margin:0;vertical-align:0}
   .actions{display:flex;flex-wrap:wrap;align-items:center;margin:4px 0}
   .entete{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .entete .actions{margin:0;flex-wrap:nowrap}
   .entete .rond{margin:0 0 0 8px}
+  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:90vw;background:#2f3437;color:#fff;padding:12px 18px;border-radius:14px;z-index:200;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.3)}#toast[hidden]{display:none}#toast.erreur{background:#9b1c1c}
+  .barreev{justify-content:flex-end;margin:6px 0 0}.barreev .rond{margin:0 0 0 8px}
+  .deplie{margin-top:8px;padding:10px;border-radius:14px;background:var(--pale)}
+  .deplie .actions{justify-content:flex-end;margin:10px 0 0}.deplie .actions .rond{margin:0 0 0 8px}
+  .deplie .qr:not(.grand){cursor:zoom-in}.deplie .qr.grand{cursor:zoom-out}
+  .deplie .lien-discret{background:none;border:0;padding:6px 0;margin:8px 0 0;font-size:13px;color:var(--titre);text-decoration:underline;font-weight:500}
   .cliquable{cursor:pointer}
   .cliquable:hover{text-decoration:underline}
   .deux{display:flex;gap:10px}.deux>div{flex:1;min-width:0}
@@ -159,12 +165,21 @@ function lireListe() {
   let l = [];
   try { l = JSON.parse(localStorage.getItem(LISTE) || '[]'); } catch (e) {}
   const limite = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-  return l.filter(x => x.t !== 'a' && (!x.fin || x.fin >= limite));  // les espaces admin ne sont jamais gardés sur l'appareil  // une Étincel' terminée disparaît après 30 jours
+  return l.filter(x => (x.t !== 'a' || garderAdmin()) && (!x.fin || x.fin >= limite));  // l'accès admin n'est gardé que si le réglage est coché (par défaut oui) ; une Étincel' terminée disparaît après 30 jours
 }
 function ecrireListe(l) { try { localStorage.setItem(LISTE, JSON.stringify(l)); } catch (e) {} }
 function ajouterListe(x) {
   ecrireListe([x].concat(lireListe().filter(y => !(y.api === x.api && y.t === x.t && y.id === x.id))));
 }
+const garderAdmin = () => lirePrefs().garderAdmin !== false;
+let derniereAdmin = null;
+function retenirAdmin(data) {
+  if (data) derniereAdmin = data;
+  if (!P.admin || !P.api || !garderAdmin()) return;
+  const d = derniereAdmin;
+  ajouterListe({api: P.api, t: 'a', id: P.admin, moi: d && !d.principal ? 'co-admin de ' + d.nom : ''});
+}
+function oublierAdmin() { ecrireListe(lireListe().filter(y => !(y.t === 'a' && y.id === P.admin))); }
 function memoriserListe(nom, a, r) {
   if (nom === 'monProfil' && r && r.event) ajouterListe({api: P.api, t: 'p', id: a[0], nom: r.event.nom, moi: r.moi.nom, debut: r.event.debut, fin: r.event.fin});
 
@@ -181,19 +196,50 @@ function accueil() {
   if (!liste.length) el('p', 'Scanne le QR code de ton événement ou ouvre ton lien personnel : tes Étincel\' s\'afficheront ici, sur ce téléphone.', app, {className: 'discret'});
   const auj = new Date().toISOString().slice(0, 10);
   liste.forEach(x => {
-    const c = el('div', '', app, {className: 'carte'});
-    el('h3', x.t === 'a' ? 'Espace admin' + (x.moi ? ' : ' + x.moi : '') : x.nom, c);
+    const c = el('div', '', app, {className: 'carte', style: 'cursor:pointer'});
+    const ouvrir = () => { location.href = URL_PAGE + '?api=' + x.api + '&' + (x.t === 'a' ? 'admin=' : 'p=') + encodeURIComponent(x.id); };
+    c.onclick = e => { if (!e.target.closest('.rond,.deplie')) ouvrir(); };
+    const th = el('div', '', c, {className: 'entete'});
+    el('h3', x.t === 'a' ? 'Espace admin' + (x.moi ? ' : ' + x.moi : '') : x.nom, th, {style: 'flex:1;margin:0'});
+    const bo = rond('croix', 'Oublier cette entrée', th, () => {});
+    bo.onclick = () => demander(th, 'Retirer cette entrée de ce téléphone ?', 'Elle ne sera pas supprimée chez l\'organisateur·rice.', () => {
+      ecrireListe(lireListe().filter(y => !(y.api === x.api && y.t === x.t && y.id === x.id))); accueil();
+    });
     if (x.t === 'p') {
       el('div', x.moi + ' · du ' + jour(x.debut) + ' au ' + jour(x.fin), c, {className: 'discret'});
       el('div', auj > x.fin ? 'Terminée' : auj < x.debut ? 'Pas encore ouverte' : 'En cours', c, {style: 'font-weight:600'});
     }
-    bouton('Ouvrir', c, () => { location.href = URL_PAGE + '?api=' + x.api + '&' + (x.t === 'a' ? 'admin=' : 'p=') + encodeURIComponent(x.id); });
-    el('button', 'Oublier', c, {className: 'danger'}).onclick = () => {
-      if (confirm('Retirer cette entrée de ce téléphone ? Elle ne sera pas supprimée chez l\'organisateur·rice.')) {
-        ecrireListe(lireListe().filter(y => !(y.api === x.api && y.t === x.t && y.id === x.id))); accueil();
-      }
-    };
   });
+  boutonInstaller(app);
+  if (!liste.some(x => x.t === 'a')) {  // appli installée sans accès admin mémorisé : on peut coller le lien admin
+    const zone = el('div', '', app, {hidden: true, className: 'carte'});
+    const bl = bouton('Coller mon lien admin', app, () => { zone.hidden = !zone.hidden; }, 'danger');
+    el('div', 'Colle ici ton lien admin (reçu par e-mail)', zone);
+    const champ = el('input', '', zone, {type: 'url', autocomplete: 'off'});
+    const rr = el('div', '', zone, {className: 'actions', style: 'justify-content:flex-end'});
+    rond('coche', 'Ouvrir mon accès admin', rr, () => {
+      let u; try { u = new URL(champ.value.trim()); } catch (e) { return toast('Ce lien n\'est pas valide.', true); }
+      const cle = u.searchParams.get('admin') || '', api = idScript(u.searchParams.get('api') || window.URL_API);
+      if (!/^[\w-]{10,200}$/.test(cle) || !api) return toast('Ce lien ne ressemble pas à un lien admin.', true);
+      location.href = URL_PAGE + '?api=' + api + '&admin=' + encodeURIComponent(cle);
+    });
+    app.insertBefore(zone, bl.nextSibling);
+  }
+  {  // retrouver toutes ses Étincel' : un e-mail part de chaque organisateur dont une Étincel' est déjà dans la liste
+    const zone = el('div', '', app, {hidden: true, className: 'carte'});
+    const br = bouton('Retrouver mes Étincel\'', app, () => { zone.hidden = !zone.hidden; }, 'danger');
+    el('div', 'Ton e-mail (celui de ton inscription)', zone);
+    const champ = el('input', '', zone, {type: 'email', autocomplete: 'email'});
+    el('p', 'Tu reçois un e-mail avec le lien de tes Étincel\' chez les organisateurs déjà connus de ce téléphone.', zone, {className: 'discret'});
+    const rr = el('div', '', zone, {className: 'actions', style: 'justify-content:flex-end'});
+    rond('coche', 'M\'envoyer mes liens', rr, () => {
+      const apis = Array.from(new Set(lireListe().filter(x => x.t === 'p').map(x => x.api).concat(idScript(window.URL_API) ? [idScript(window.URL_API)] : []))).filter(Boolean);
+      if (!apis.length) return toast('Ouvre d\'abord le lien ou le QR code d\'une de tes Étincel\' : je saurai où chercher.', true);
+      if (!champ.value.trim()) return champ.focus();
+      apis.forEach((api, i) => { P.api = api; appel('retrouverLien', [champ.value, ''], () => { if (i === apis.length - 1) { toast('Si cette adresse est connue, un e-mail t\'est envoyé avec le lien de tes Étincel\'. Regarde aussi les indésirables.'); zone.hidden = true; } }); });
+    });
+    app.insertBefore(zone, br.nextSibling);
+  }
   el('p', 'Cette liste reste sur ce téléphone. Elle n\'est envoyée à personne.', app, {className: 'discret'});
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -351,7 +397,7 @@ function attente(plus) {
 function appel(fonction, args, ok) {
   attente(1);
   google.script.run.withSuccessHandler(r => { attente(-1); finSplash(); ok(r); })
-    .withFailureHandler(e => { attente(-1); finSplash(); alert(e.message.replace(/^Error: /, '')); })
+    .withFailureHandler(e => { attente(-1); finSplash(); toast(e.message.replace(/^Error: /, ''), true); })
     [fonction](...args);
 }
 function memoire(cle, valeur) {
@@ -384,6 +430,13 @@ const ICONES = {
   tableur: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
   groupe: '<circle cx="12" cy="5.5" r="2.5"/><path d="M12 8.5v6M8.5 11.5h7M12 14.5l-3 6M12 14.5l3 6"/><circle cx="4.5" cy="9.5" r="2"/><path d="M4.5 12v4.5M2 14.2h5M4.5 16.5l-2 3.5M4.5 16.5l2 3.5"/><circle cx="19.5" cy="9.5" r="2"/><path d="M19.5 12v4.5M17 14.2h5M19.5 16.5l-2 3.5M19.5 16.5l2 3.5"/>',
   poubelle: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>',
+  note: '<path d="M12 20h9"/><path d="M16.500 3.500a2.100 2.100 0 013 3L7 19l-4 1 1-4z"/>',
+  exclure: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0114 0M17 8l5 5M22 8l-5 5"/>',
+  classer: '<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 001 1h12a1 1 0 001-1V8M10 12h4"/>',
+  croix: '<path d="M6 6l12 12M18 6L6 18"/>',
+  coche: '<path d="M4 12.500l5 5L20 6.500"/>',
+  actualiser: '<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/>',
+  lecture: '<path d="M7 4v16l13-8z"/>',
   pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>'
 };
 const svgIcone = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
@@ -398,7 +451,7 @@ function rond(icone, titre, parent, action) {
 const flecheRetour = (action, titre) => rond('retour', titre || 'Retour', app, action);
 
 /** Envoi d'un lien par les applications du téléphone ou de l'ordinateur. */
-function partager(adresse, message, parent, contact, libelle, declencheur) {
+function partager(adresse, message, parent, contact, libelle, declencheur, retenus) {
   contact = contact || {};
   const bloc = el('div', '', parent);
   const b = el('button', '', declencheur || bloc);
@@ -451,6 +504,7 @@ function partager(adresse, message, parent, contact, libelle, declencheur) {
     'sms:' + numero + '?&body=' + texte, '_top'],
    ['E-mail', '#c2410c', '<rect x="2.500" y="5" width="19" height="14" rx="2.500" fill="#fff" stroke="none"/><path stroke="#c2410c" d="M3.500 6.500l8.500 7 8.500-7"/>',
     'mailto:?subject=' + encodeURIComponent('Étincel\'') + '&body=' + texte, '_top']]
+    .filter(r => !retenus || retenus.includes(r[0]))
     .forEach(([nom, couleur, dessin, lien, cible, clic]) => {
       const a = el('a', '', choix, {href: lien, target: cible, rel: 'noopener'});
       a.innerHTML = '<span style="background:' + couleur + '">' + (dessin.startsWith('<svg') ? dessin
@@ -459,6 +513,7 @@ function partager(adresse, message, parent, contact, libelle, declencheur) {
       // E-mail avec une adresse connue : envoi direct par l'appli, avec une mise en page soignée.
       if (nom === 'E-mail' && contact.courriel) a.onclick = e => { e.preventDefault(); if (contact.mailConnu) contact.courriel(); else demanderAdresse(); };
     });
+  if (retenus) { b.remove(); choix.hidden = false; }  // les icônes sont affichées directement
 }
 
 /** Copie dans le presse-papiers, y compris dans le cadre où Google affiche l'appli. */
@@ -565,7 +620,7 @@ function formulaire(eventId, cle) {
           memoire('profil_local', JSON.stringify(['nom', 'pronoms', 'mail', 'tel', 'appli', 'msg'].reduce((o, k) => (o[k] = champs[k].value, o), {})));
           profil(token, true);
         })
-        .withFailureHandler(e => { b.disabled = false; alert(e.message.replace(/^Error: /, '')); })
+        .withFailureHandler(e => { b.disabled = false; toast(e.message.replace(/^Error: /, ''), true); })
         .inscrire(eventId, f);
     };
     if (!cle) {  // déjà inscrit·e chez cette équipe d'organisation : le lien personnel est renvoyé par e-mail
@@ -575,7 +630,7 @@ function formulaire(eventId, cle) {
       el('div', 'Ton e-mail (celui de ton inscription)', zone, {style: 'margin-top:10px'});
       const m = el('input', '', zone, {type: 'email'});
       el('button', 'M\'envoyer mon lien', zone, {style: 'width:100%'}).onclick = () =>
-        appel('retrouverLien', [m.value, eventId], () => alert('Si cette adresse est connue, un e-mail t\'est envoyé : son lien t\'inscrit à cette Étincel\' et te montre toutes tes Étincel\'. Regarde aussi les indésirables. Un seul envoi par heure.'));
+        appel('retrouverLien', [m.value, eventId], () => toast('Si cette adresse est connue, un e-mail t\'est envoyé : son lien t\'inscrit à cette Étincel\' et te montre toutes tes Étincel\'. Regarde aussi les indésirables. Un seul envoi par heure.'));
     }
   });
 }
@@ -615,7 +670,7 @@ function formulaireCollecte(eventId, ev) {
     b.disabled = true;
     google.script.run
       .withSuccessHandler(() => merciCollecte(ev))
-      .withFailureHandler(e => { b.disabled = false; alert(e.message.replace(/^Error: /, '')); })
+      .withFailureHandler(e => { b.disabled = false; toast(e.message.replace(/^Error: /, ''), true); })
       .inscrire(eventId, f);
   };
   const contacts = [ev.smail, ev.stel].filter(Boolean).join(', ');
@@ -673,12 +728,12 @@ function profil(token, nouveau) {
     app.textContent = '';
     retourGestion();
     if (!P.admin && typeof accueil === 'function') flecheRetour(() => accueil(), 'Retour à mes Étincel\'');
-    const tete = el('div', '', app, {className: 'entete'});
-    el('h2', nomDate(d.event), tete);
+    el('h2', nomDate(d.event), app);
+    const tete = el('div', '', app, {className: 'actions barreev'});
     let versListe = null;
     rond('groupe', 'Aller à la liste des participant·es', tete, () => versListe && versListe.scrollIntoView({behavior: 'smooth', block: 'start'}));
     el('p', d.event.etat === 'attente'
-      ? 'Bienvenue ' + d.moi.nom + ', les mises en relation seront disponibles du ' + jour(d.event.debut) + ' au ' + jour(d.event.fin) + ' inclus. D\'ici là, tu peux déjà sélectionner avec qui tu souhaites entrer en relation, si iels se sont déjà inscrit·es. Vérifie-le en cliquant sur « Actualiser » ci-dessous.'
+      ? 'Bienvenue ' + d.moi.nom + ', les mises en relation seront disponibles du ' + jour(d.event.debut) + ' au ' + jour(d.event.fin) + ' inclus. D\'ici là, tu peux déjà sélectionner avec qui tu souhaites entrer en relation, si iels se sont déjà inscrit·es. Vérifie-le avec l\'icône d\'actualisation, en haut à droite.'
       : 'Bienvenue ' + d.moi.nom + ', les mises en relation sont disponibles du ' + jour(d.event.debut) + ' au ' + jour(d.event.fin) + ' inclus.');
     const messageLien = 'Mon lien personnel pour l\'Étincel\' « ' + d.event.nom + ' » du ' + jour(d.event.debut) + ', à garder pour moi :';
     const contactMoi = {courriel: courriel('', 'envoyerMonLien', [token]), mailConnu: !!d.moi.mail};
@@ -706,10 +761,10 @@ function profil(token, nouveau) {
       if (d.moi.suspendu) el('p', 'Ta participation à cette Étincel\' est suspendue par l\'équipe d\'organisation : tu restes inscrit·e, mais tu ne peux plus partager et personne ne peut partager avec toi. Pour en parler, adresse-toi à l\'équipe d\'organisation.', app, {style: 'font-weight:600'});
       else {
         if (d.moi.pause) el('p', 'Tu es en pause : tu restes dans la liste, mais personne ne peut partager avec toi et tu ne peux pas partager non plus.', app, {style: 'font-weight:600'});
-        el('button', d.moi.pause ? 'Réactiver les demandes' : 'Mettre mes demandes en pause', app, {className: d.moi.pause ? '' : 'danger'}).onclick = () =>
-          appel('mettreEnPause', [token, !d.moi.pause], () => profil(token));
+        rond(d.moi.pause ? 'lecture' : 'pause', d.moi.pause ? 'Réactiver mes demandes' : 'Mettre mes demandes en pause', tete, () =>
+          appel('mettreEnPause', [token, !d.moi.pause], () => profil(token)));
       }
-      el('button', 'Actualiser').onclick = () => profil(token);
+      rond('actualiser', 'Actualiser', tete, () => profil(token));
       if (!d.autres.length) el('p', 'Aucune autre inscription pour l\'instant.');
     }
     versListe = el('div', '', app);
@@ -731,18 +786,21 @@ function profil(token, nouveau) {
         et.innerHTML = ETINCELLE;
         et.onclick = () => {
           const v = choisi ? {} : Object.fromEntries(mesC.map(k => [k, true]));
-          if (!choisi && d.event.mode === 'lumiere' && !a.invite && !confirm(a.nom + ' verra que tu as pensé à iel (ton prénom ou pseudo) et choisira de répondre ou non. Continuer ?')) return;
-          et.className = 'et' + (choisi ? '' : ' on'); et.disabled = true;  // réponse visible tout de suite, avant celle du serveur
-          appel('enregistrerChoix', [token, a.ref, v], () => profil(token));
+          const envoyer = () => {
+            et.className = 'et' + (choisi ? '' : ' on'); et.disabled = true;  // réponse visible tout de suite, avant celle du serveur
+            appel('enregistrerChoix', [token, a.ref, v], () => profil(token));
+          };
+          if (!choisi && d.event.mode === 'lumiere' && !a.invite) demander(teteP, 'Proposer à ' + a.nom + ' ?', a.nom + ' verra que tu as pensé à iel (ton prénom ou pseudo) et choisira de répondre ou non.', envoyer);
+          else envoyer();
         };
       }
       if (a.invite) {
         el('p', a.nom + ' aimerait partager ses coordonnées avec toi.', c, {style: 'font-weight:600'});
         const mesCoord = Object.keys(NOMS).filter(k => d.moi[k] && !d.moi.reserve.includes(k));
-        const oui = el('button', 'Partager aussi les miennes', c);
+        const rep2 = el('div', '', c, {className: 'actions', style: 'justify-content:flex-end'});
+        rond('croix', 'Pas pour l\'instant', rep2, () => appel('refuserInvitation', [token, a.ref], () => profil(token)));
+        const oui = rond('coche', 'Partager aussi les miennes', rep2, () => appel('enregistrerChoix', [token, a.ref, Object.fromEntries(mesCoord.map(k => [k, true]))], () => profil(token)));
         if (!mesCoord.length || d.moi.pause) { oui.disabled = true; oui.style.opacity = '.5'; el('p', 'Tu n\'as pas de coordonnées enregistrées à partager.', c, {className: 'discret'}); }
-        else oui.onclick = () => appel('enregistrerChoix', [token, a.ref, Object.fromEntries(mesCoord.map(k => [k, true]))], () => profil(token));
-        el('button', 'Pas pour l\'instant', c, {className: 'danger'}).onclick = () => appel('refuserInvitation', [token, a.ref], () => profil(token));
       }
       let barre;
       if (a.pause) { el('p', 'En pause : ne souhaite pas être contactée pour l\'instant.', c, {className: 'discret'}); barre = barreActions(c); }
@@ -762,7 +820,7 @@ function profil(token, nouveau) {
           : 'Ton nom sera transmis aux admins, pas à cette personne.'), zoneSig);
         const motif = el('textarea', '', zoneSig, {rows: 4, maxLength: 500});
         el('button', 'Envoyer le signalement', zoneSig).onclick = () =>
-          appel('signaler', [token, a.ref, motif.value], () => { alert('Signalement envoyé aux admins.'); profil(token); });
+          appel('signaler', [token, a.ref, motif.value], () => { toast('Signalement envoyé aux admins.'); profil(token); });
         el('button', 'Annuler', zoneSig, {type: 'button', className: 'danger'}).onclick = () => { zoneSig.textContent = ''; bSig.hidden = false; };
       };
     });
@@ -780,10 +838,10 @@ function profil(token, nouveau) {
       });
     }
     if (profilLocal()) el('button', 'Oublier mon profil enregistré sur ce téléphone', app, {className: 'danger'}).onclick = () => { memoire('profil_local', ''); profil(token); };
-    el('button', 'Me retirer et effacer mes données', app, {className: 'danger'}).onclick = () => {
-      if (confirm('Effacer ton profil de cet événement ?'))
-        appel('seRetirer', [token], () => { memoire('profil_' + d.event.id, ''); app.textContent = 'Profil effacé.'; });
-    };
+    const bRetrait = el('button', 'Me retirer et effacer mes données', app, {className: 'danger'});
+    bRetrait.onclick = () => demander(bRetrait, 'Effacer ton profil de cet événement ?', 'Tes données de cet événement seront supprimées, sans retour possible.', () =>
+      appel('seRetirer', [token], () => { memoire('profil_' + d.event.id, ''); app.textContent = 'Profil effacé.'; }));
+    boutonInstaller(app);
     logoBas(app, true);
   });
 }
@@ -810,10 +868,15 @@ function partage(token, d, a, c) {
     const v = {};
     Object.keys(coches).forEach(k => v[k] = coches[k].checked);
     const premiere = !Object.values(a.jePartage).some(Boolean) && Object.values(v).some(Boolean);
-    if (d.event.mode === 'lumiere' && premiere && !a.invite && !confirm(a.nom + ' verra que tu as pensé à iel (ton prénom ou pseudo) et choisira de répondre ou non. Continuer ?')) return profil(token);
-    etat.textContent = 'Enregistrement…';
-    // Rechargement : la réciprocité peut faire apparaître ou disparaître des coordonnées.
-    appel('enregistrerChoix', [token, a.ref, v], () => profil(token));
+    const envoyer = () => {
+      etat.textContent = 'Enregistrement…';
+      // Rechargement : la réciprocité peut faire apparaître ou disparaître des coordonnées.
+      appel('enregistrerChoix', [token, a.ref, v], () => profil(token));
+    };
+    if (d.event.mode === 'lumiere' && premiere && !a.invite) {
+      if (det.querySelector('.demande')) return;
+      confirmation(el('div', '', det, {className: 'deplie demande'}), 'Proposer à ' + a.nom + ' ?', a.nom + ' verra que tu as pensé à iel (ton prénom ou pseudo) et choisira de répondre ou non.', () => profil(token), envoyer);
+    } else envoyer();
   });
   return barre;
 }
@@ -943,15 +1006,83 @@ function qrGrand(parent, adresse, o) {
   if (!entete) { entete = el('div', '', parent, {className: 'entete'}); if (o.nom) el('h3', o.nom, entete, {className: 'nomqr'}); }
   const rangee = el('div', '', entete, {className: 'actions'});
   const zonePartage = el('div', '', parent);
-  const qr = el('div', '', parent, {className: 'qr grand'});
-  const zoom = TAILLES[lirePrefs().taille] || 1;
-  const cote = Math.round(Math.max(180, Math.min(window.innerWidth - 56, 480)) / zoom);
-  if (window.QRCode) new QRCode(qr, {text: adresse, width: cote, height: cote});
+  let qr;
+  if (o.petit) qr = qrBascule(parent, adresse);  // petit : un toucher l'agrandit
+  else {
+    qr = el('div', '', parent, {className: 'qr grand'});
+    const zoom = TAILLES[lirePrefs().taille] || 1;
+    const cote = Math.round(Math.max(180, Math.min(window.innerWidth - 56, 480)) / zoom);
+    if (window.QRCode) new QRCode(qr, {text: adresse, width: cote, height: cote});
+  }
   if (o.note) el('p', o.note, parent, {className: 'discret'});
   partager(adresse, o.message, zonePartage, o.contact, null, rangee);
-  if (o.pdf) rond('telecharger', 'Télécharger PDF', rangee, () => o.pdf(qr));
+  if (o.pdf) rond('telecharger', 'Télécharger PDF', rangee, () => {
+    if (!o.petit) return o.pdf(qr);
+    const t = document.createElement('div');  // le PDF a besoin d'un QR code net, plus grand que celui affiché
+    new QRCode(t, {text: adresse, width: 600, height: 600});
+    o.pdf(t);
+  });
   copiable(adresse, parent);
   return qr;
+}
+/** QR code de taille moyenne : un toucher l'agrandit à la largeur de l'écran, un second le referme. */
+function qrBascule(parent, adresse) {
+  const qr = el('div', '', parent, {className: 'qr', tabIndex: 0});
+  qr.setAttribute('role', 'button');
+  let grand = false;
+  const dessiner = () => {
+    qr.textContent = '';
+    const zoom = TAILLES[lirePrefs().taille] || 1;
+    const cote = grand ? Math.round(Math.max(180, Math.min(window.innerWidth - 56, 480)) / zoom) : 150;
+    qr.classList.toggle('grand', grand);
+    qr.setAttribute('aria-label', grand ? 'Réduire le QR code' : 'Agrandir le QR code');
+    if (window.QRCode) new QRCode(qr, {text: adresse, width: cote, height: cote});
+  };
+  qr.onclick = () => { grand = !grand; dessiner(); };
+  qr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); qr.onclick(); } };
+  dessiner();
+  return qr;
+}
+/** Icônes d'une ligne (réglages, partager, corbeille…) : chacune déplie son contenu sous la ligne, une seule à la fois ; retoucher l'icône referme. */
+function panneauxLigne(ligne, act, defs, suivi) {
+  const zone = el('div', '', ligne);
+  let ouvert = '';
+  const boutons = {};
+  const fermer = () => { ouvert = ''; zone.textContent = ''; zone.className = ''; Object.keys(boutons).forEach(k => boutons[k].classList.remove('ouvert')); if (suivi) suivi(''); };
+  const ouvrir = cle => {
+    const deja = ouvert === cle;
+    fermer();
+    if (deja) return;
+    ouvert = cle; boutons[cle].classList.add('ouvert'); zone.className = 'deplie';
+    if (suivi) suivi(cle);
+    defs.filter(d => d.cle === cle)[0].remplir(zone, fermer);
+  };
+  defs.forEach(d => { boutons[d.cle] = rond(d.icone, d.titre, act, () => ouvrir(d.cle)); });
+  return {ouvrir, fermer};
+}
+/** Petit message qui se retire seul (remplace les fenêtres « OK »). */
+let minuteur = 0;
+function toast(texte, erreur) {
+  let t = document.getElementById('toast');
+  if (!t) { t = el('div', '', document.body, {id: 'toast', hidden: true}); t.setAttribute('role', 'status'); }
+  t.textContent = texte; t.className = erreur ? 'erreur' : ''; t.hidden = false;
+  clearTimeout(minuteur); minuteur = setTimeout(() => { t.hidden = true; }, Math.max(erreur ? 7000 : 3500, texte.length * 70));
+}
+/** Question de confirmation dépliée juste sous un bouton, avec croix et coche ; retoucher le bouton la referme. */
+function demander(apres, question, detail, faire) {
+  const deja = apres.nextElementSibling;
+  if (deja && deja.classList.contains('demande')) return deja.remove();
+  const z = document.createElement('div'); z.className = 'deplie demande';
+  apres.insertAdjacentElement('afterend', z);
+  confirmation(z, question, detail, () => z.remove(), faire);
+}
+/** Confirmation dans la ligne : une question, une croix pour renoncer, une coche pour valider. */
+function confirmation(zone, question, detail, fermer, faire) {
+  el('b', question, zone);
+  if (detail) el('div', detail, zone, {className: 'discret'});
+  const d = el('div', '', zone, {className: 'actions'});
+  rond('croix', 'Annuler', d, fermer);
+  const oui = rond('coche', 'Confirmer', d, () => { oui.disabled = true; faire(); });
 }
 function lienAEnvoyer(zone, adresse, message, contact) {
   zone.textContent = '';
@@ -965,12 +1096,12 @@ function lienAEnvoyer(zone, adresse, message, contact) {
 function courriel(nom, fonction, args) {
   return (adresse, fin) => appel(fonction, args.concat([adresse || '']), () => {
     if (fin) fin();
-    alert(adresse ? 'E-mail envoyé à ' + adresse + '.' : nom ? 'E-mail envoyé à ' + nom + '.' : 'E-mail envoyé à ton adresse.');
+    toast(adresse ? 'E-mail envoyé à ' + adresse + '.' : nom ? 'E-mail envoyé à ' + nom + '.' : 'E-mail envoyé à ton adresse.');
   });
 }
 /** Lien d'événement ou d'invitation : l'admin saisit l'adresse, l'envoi part du compte de l'Étincel'. */
 function courrielLien(adresse, message) {
-  return {mailConnu: false, courriel: (adr, fin) => appel('adminPartagerLien', [P.admin, adr, adresse, message], () => { if (fin) fin(); alert('E-mail envoyé à ' + adr + '.'); })};
+  return {mailConnu: false, courriel: (adr, fin) => appel('adminPartagerLien', [P.admin, adr, adresse, message], () => { if (fin) fin(); toast('E-mail envoyé à ' + adr + '.'); })};
 }
 
 /* ---------- Administration ---------- */
@@ -982,12 +1113,10 @@ let persId = '', persVue = '';  // participant·e affiché·e : 'gerer' ou 'part
 function admin() {
   appel('adminListe', [P.admin], data => {
     app.textContent = '';
+    if (typeof retenirAdmin === 'function') retenirAdmin(data);  // version GitHub : l'appli installée s'ouvre sur cet accès
     const role = data.principal ? 'Mon accès admin' : 'Mon accès co-admin';
     definirAcces(role, P.url + '?api=' + P.api + '&admin=' + P.admin, role + ', à garder pour moi :', {courriel: courriel('', 'envoyerMonAcces', [P.admin]), mailConnu: data.moiMail});
     const ev = data.evenements.filter(x => x.id === ouvertId)[0];
-    const pers = ev && persId ? ev.participants.filter(x => x.id === persId)[0] : null;
-    if (pers) return persVue === 'partage' ? pagePartagePers(data, ev, pers) : pageGererPers(data, ev, pers);
-    persId = '';
     if (ev && vue === 'partage') pagePartage(data, ev);
     else if (ev && vue === 'participants') ev.mode === 'collecte' ? pageContacts(data, ev) : pageParticipants(data, ev);
     else if (ev) fiche(data, ev);
@@ -1001,6 +1130,22 @@ function bouton(texte, parent, action, classe) {
   return b;
 }
 
+/** « Installer l'appli » : seulement dans le navigateur (pas déjà installée), une fois la page personnelle ouverte. */
+let INVITE_INSTALL = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); INVITE_INSTALL = e; });
+function boutonInstaller(parent) {
+  if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
+  const z = el('div', '', parent, {style: 'text-align:center;margin:18px 0 6px'});
+  const b = el('button', 'Installer l\'appli sur ce téléphone', z);
+  const aide = el('p', '', z, {className: 'discret', hidden: true});
+  b.onclick = () => {
+    if (INVITE_INSTALL) { INVITE_INSTALL.prompt(); INVITE_INSTALL = null; return; }
+    aide.textContent = /iphone|ipad|ipod/i.test(navigator.userAgent)
+      ? 'Sur iPhone : touche le bouton Partager de Safari, puis « Sur l\'écran d\'accueil ».'
+      : 'Ouvre le menu de ton navigateur (les trois points), puis choisis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».';
+    aide.hidden = !aide.hidden;
+  };
+}
 
 const THEMES = [['orange', 'Orange', '#c2410c'], ['turquoise', 'Bleu turquoise', '#0b7fa6'], ['violet', 'Violet', '#7e22ce']];
 let ACCES = null;  // lien personnel de la page ouverte : { titre, adresse, message }
@@ -1076,6 +1221,12 @@ function reglages(parent) {
   });
   const majTaille = () => bt.forEach(([b, id]) => b.classList.toggle('ouvert', (lirePrefs().taille || 'moyen') === id));
   majTaille();
+  if (P.admin) {
+    const lg = el('label', '', c, {style: 'display:block;margin-top:14px'});
+    const cg = el('input', '', lg, {type: 'checkbox', checked: lirePrefs().garderAdmin !== false});
+    lg.append(' Garder mon accès admin sur cet appareil (l\'appli installée s\'ouvre directement dessus)');
+    cg.onchange = () => { const p = lirePrefs(); p.garderAdmin = cg.checked; ecrirePrefs(p); if (typeof oublierAdmin === 'function' && !cg.checked) oublierAdmin(); else if (typeof retenirAdmin === 'function') retenirAdmin(); };
+  }
 }
 
 function liste(data) {
@@ -1102,6 +1253,7 @@ function liste(data) {
       : jour(ev.date) + ' · ' + ETATS[ev.etat] + ' · inscriptions : ' + ev.participants.length +
       (ev.demandes.length ? ' · demandes co-admin à valider : ' + ev.demandes.length : ''), c);
   });
+  boutonInstaller(app);
   if (data.version) {  // version du script, et mise à jour disponible (admin principal·e)
     const v = el('p', '', app, {className: 'discret', style: 'text-align:center;margin:34px 0 8px;line-height:1.7'});
     if (data.maj) {
@@ -1150,27 +1302,46 @@ function liste(data) {
     appel('adminCreer', [P.admin, nom.value, mode.value === 'collecte' && sansDate.checked ? '' : date.value, delai.value, jours.value, mention.value, mode.value, structure.value, smail.value, stel.value, conserv.value], admin));
 }
 
-function signalement(data, s) {
-  const c = el('div', '', app, {className: 'carte alerte'});
-  el('h3', 'Signalement : ' + s.vise, c);
+function signalement(data, s, parent) {
+  const c = el('div', '', parent || app, {className: 'carte alerte'});
+  let affNote;
+  const haut = el('div', '', c, {className: 'entete'});
+  el('h3', 'Signalement : ' + s.vise, haut);
+  const act = el('div', '', haut, {className: 'actions'});
   el('div', s.event + ', le ' + jour(s.date.slice(0, 10)) + ', par ' + s.par, c, {className: 'discret'});
   el('p', s.motif, c);
-  el('div', 'Note de suivi (visible des admins seulement)', c);
-  const note = el('textarea', '', c, {rows: 3, maxLength: 1000, value: s.note});
-  bouton('Enregistrer la note', c, () =>
-    appel('adminNoter', [P.admin, s.id, note.value], () => alert('Note enregistrée.')));
-  if (s.inscrit) bouton('Exclure', c, () => {
-    if (confirm('Exclure ' + s.vise + ' ? Ses coordonnées ne permettront plus de rejoindre un événement.')) appel('adminRetirer', [P.admin, s.viseId, true], admin);
-  }, 'danger');
-  bouton('Classer', c, () => {
-    if (confirm('Classer ce signalement ? Il reste dans le Sheet.')) appel('adminClasser', [P.admin, s.id], admin);
-  });
+  const defs = [{cle: 'note', icone: 'note', titre: 'Note de suivi (visible des admins seulement)', remplir: (z, fermer) => {
+    el('div', 'Note de suivi (visible des admins seulement)', z);
+    const note = el('textarea', '', z, {rows: 3, maxLength: 1000, value: s.note});
+    const d = el('div', '', z, {className: 'actions'});
+    rond('croix', 'Annuler', d, fermer);
+    rond('coche', 'Enregistrer la note', d, () => appel('adminNoter', [P.admin, s.id, note.value], () => { s.note = note.value; affNote.textContent = note.value ? 'Note : ' + note.value : ''; toast('Note enregistrée.'); fermer(); }));
+  }}];
+  if (s.inscrit) defs.push({cle: 'exclure', icone: 'exclure', titre: 'Exclure ' + s.vise, remplir: (z, fermer) =>
+    confirmation(z, 'Exclure ' + s.vise + ' ?', 'Ses coordonnées ne permettront plus de rejoindre un événement.', fermer, () => appel('adminRetirer', [P.admin, s.viseId, true], admin))});
+  defs.push({cle: 'classer', icone: 'classer', titre: 'Classer ce signalement', remplir: (z, fermer) =>
+    confirmation(z, 'Classer ce signalement ?', 'Il reste dans le Sheet.', fermer, () => appel('adminClasser', [P.admin, s.id], admin))});
+  panneauxLigne(c, act, defs);
+  affNote = el('div', s.note ? 'Note : ' + s.note : '', c, {className: 'discret'});
+}
+
+/** Titre de l'événement sur toute la largeur de la zone crème ; dessous, à droite, les icônes des deux autres pages. */
+function enteteEvenement(ev, courante) {
+  const c = el('div', '', app, {className: 'carte cours'});
+  el('h2', nomDate(ev), c, {style: 'margin:0'});
+  const act = el('div', '', c, {className: 'actions barreev'});
+  const aller = v => () => { ouvertId = ev.id; vue = v; persId = ''; admin(); };
+  const coll = ev.mode === 'collecte';
+  if (courante !== 'participants') rond('groupe', coll ? 'Contacts collectés' : 'Participant·es', act, aller('participants'));
+  if (courante !== 'partage') rond('partager', 'Partager (QR code à poser sur ' + (coll ? 'le stand' : 'la table') + ')', act, aller('partage'));
+  if (courante !== 'gerer') rond('roue', 'Réglages de l\'événement', act, aller('gerer'));
+  return c;
 }
 
 /** Page « Participant·es » d'un événement (bonhommes) : ma participation, export Excel, liste. */
 function pageParticipants(data, ev) {
   flecheRetour(() => { ouvertId = ''; vue = ''; admin(); }, 'Retour à mes événements');
-  el('h2', nomDate(ev));
+  enteteEvenement(ev, 'participants');
   const moi = el('div', '', app, {className: 'carte'});
   el('h3', 'Ma participation', moi);
   if (ev.monProfil) bouton('Voir mon profil et mes partages', moi, () => profil(ev.monProfil));
@@ -1190,24 +1361,32 @@ function pageParticipants(data, ev) {
   ev.participants.forEach(p => {
     const l = el('div', '', g, {className: 'ligne'});
     const haut = el('div', '', l, {className: 'entete'});
-    const ouvrirP = () => { persId = p.id; persVue = 'gerer'; admin(); };
-    el('b', p.nom, haut, {className: 'cliquable', title: 'Gérer ' + p.nom}).onclick = ouvrirP;
+    const nomP = el('b', p.nom, haut, {className: 'cliquable', title: 'Gérer ' + p.nom});
     const act = el('div', '', haut, {className: 'actions'});
-    rond('roue', 'Gérer ' + p.nom, act, ouvrirP);
-    rond('partager', 'Lien et QR code de ' + p.nom, act, () => { persId = p.id; persVue = 'partage'; admin(); });
-    rond('poubelle', 'Supprimer ' + p.nom, act, () => confirmerSuppr(l, p));
     const bas = el('div', '', l, {className: 'discret'});
     if (p.pronoms) el('span', p.pronoms + ' ', bas, {className: 'pronoms'});
     if (p.suite) el('span', 'd\'accord pour les prochains événements ', bas, {className: 'pronoms'});
     if (p.suspendu) { const s = el('span', '', bas, {className: 'pronoms', title: 'Suspendu·e pour cette Étincel\''}); s.innerHTML = svgIcone(ICONES.pause).replace('<svg ', '<svg width="13" height="13" style="vertical-align:-2px;margin:0 2px 0 6px" ') + 'suspendu·e'; }
+    ligneParticipant(data, ev, p, l, act, nomP, false);
   });
+}
+
+/** Les trois icônes d'une personne (réglages, partager, corbeille) déplient leur contenu sous sa ligne. */
+function ligneParticipant(data, ev, p, l, act, nomP, coll) {
+  const defs = [{cle: 'roue', icone: 'roue', titre: 'Gérer ' + p.nom, remplir: (z, fermer) => contenuGererPers(z, data, ev, p, coll, fermer)}];
+  if (!coll) defs.push({cle: 'partager', icone: 'partager', titre: 'Lien et QR code de ' + p.nom, remplir: z => contenuPartagePers(z, data, ev, p)});
+  defs.push({cle: 'poubelle', icone: 'poubelle', titre: 'Supprimer ' + p.nom, remplir: (z, fermer) =>
+    confirmation(z, 'Supprimer ' + p.nom + ' ?', 'Définitif, impossible à annuler.', fermer, () => appel('adminRetirer', [P.admin, p.id, false], () => { persId = ''; admin(); }))});
+  const suivi = cle => { if (cle) { persId = p.id; persVue = cle === 'partager' ? 'partage' : 'gerer'; } else if (persId === p.id) persId = ''; };
+  const pl = panneauxLigne(l, act, defs, suivi);
+  nomP.onclick = () => pl.ouvrir('roue');
+  if (persId === p.id) pl.ouvrir(persVue === 'partage' && !coll ? 'partager' : 'roue');
 }
 
 function fiche(data, ev) {
   if (ev.mode === 'collecte') return ficheCollecte(data, ev);
   flecheRetour(() => { ouvertId = ''; vue = ''; admin(); }, 'Retour à mes événements');
-  const tete = el('div', '', app, {className: 'entete'});
-  el('h2', nomDate(ev), tete);
+  enteteEvenement(ev, 'gerer');
   el('p', 'État : ' + ETATS[ev.etat] + '. Contacts du ' + jour(ev.debut) + ' au ' + jour(ev.fin) + '.');
   if (ev.etat !== 'clos') {
     const id = el('div', '', app, {className: 'carte'});
@@ -1233,17 +1412,17 @@ function fiche(data, ev) {
     const delai = el('input', '', g1, {type: 'number', min: 0, max: 365, value: ev.delai || 0});
     el('div', 'Durée de l\'Étincel\' (jours)', g2, {className: 'discret'});
     const jours = el('input', '', g2, {type: 'number', min: 1, max: 365, value: ev.jours});
-    bouton('Enregistrer', id, () => {
+    const bEnr = bouton('Enregistrer', id, () => {
       const file = [];
       const renomme = nomEv.value !== ev.nom || dateEv.value !== ev.date;
       const dureesChangees = String(delai.value) !== String(ev.delai || 0) || String(jours.value) !== String(ev.jours);
       if (renomme) file.push(['adminRenommer', [P.admin, ev.id, nomEv.value, dateEv.value]]);
       if (sel && sel.value !== (ev.mode || 'mystere')) file.push(['adminMode', [P.admin, ev.id, sel.value]]);
       if (dureesChangees) file.push(['adminDurees', [P.admin, ev.id, delai.value, jours.value]]);
-      if (!file.length) { alert('Rien n\'a changé.'); return; }
-      if ((renomme || dureesChangees) && !confirm('Enregistrer ces modifications ? Si la nouvelle date de fin est passée, les coordonnées seront effacées dans la nuit, sans retour possible.')) return;
+      if (!file.length) { toast('Rien n\'a changé.'); return; }
       const suite = i => i < file.length ? appel(file[i][0], file[i][1], () => suite(i + 1)) : admin();
-      suite(0);
+      if (renomme || dureesChangees) demander(bEnr, 'Enregistrer ces modifications ?', 'Si la nouvelle date de fin est passée, les coordonnées seront effacées dans la nuit, sans retour possible.', () => suite(0));
+      else suite(0);
     });
   }
   data.signalements.filter(s => s.eventId === ev.id).forEach(s => signalement(data, s));
@@ -1252,25 +1431,9 @@ function fiche(data, ev) {
   if (ev.etat !== 'clos') carteInvitation(ev);
 
   if (data.principal) {
-    bouton('Supprimer l\'événement', app, () => {
-      if (confirm('Supprimer ' + ev.nom + ' et toutes ses données, contacts à recontacter compris ? Si tu en as besoin, pense à les exporter avant.'))
-        appel('adminSupprimerEvenement', [P.admin, ev.id], () => { ouvertId = ''; vue = ''; admin(); });
-    }, 'danger');
+    const bSupp = bouton('Supprimer l\'événement', app, () => demander(bSupp, 'Supprimer ' + ev.nom + ' ?', 'Toutes ses données, contacts à recontacter compris, seront effacées. Si tu en as besoin, pense à les exporter avant.', () =>
+        appel('adminSupprimerEvenement', [P.admin, ev.id], () => { ouvertId = ''; vue = ''; admin(); })), 'danger');
   }
-}
-
-/** Suppression d'une personne : un premier clic sur la poubelle, puis une confirmation à part. */
-function confirmerSuppr(ligne, p) {
-  const ancien = ligne.querySelector('.confirmer');
-  if (ancien) return ancien.remove();
-  const c = el('div', '', ligne, {className: 'confirmer', style: 'margin-top:8px;padding:10px;border:1px solid var(--titre);border-radius:14px;background:var(--pale)'});
-  el('b', 'Supprimer ' + p.nom + ' ?', c);
-  el('div', 'Définitif, impossible à annuler.', c, {className: 'discret'});
-  const d = el('div', '', c, {style: 'display:flex;gap:8px;margin-top:6px'});
-  const non = el('button', 'Annuler', d, {style: 'flex:1;margin:0;background:#fff;color:var(--bt);border:1px solid var(--bt)'});
-  non.onclick = () => c.remove();
-  const oui = el('button', 'Oui, supprimer', d, {style: 'flex:1;margin:0;background:var(--titre)'});
-  oui.onclick = () => { oui.disabled = true; appel('adminRetirer', [P.admin, p.id, false], () => { persId = ''; admin(); }); };
 }
 
 /** « Tout supprimer » : il faut écrire le mot SUPPRIMER (et le serveur le vérifie aussi). */
@@ -1295,7 +1458,7 @@ function toutSupprimer(ev) {
 /** Page « Contacts collectés » d'un événement de type collecte : rappel de conservation, liste, Excel. */
 function pageContacts(data, ev) {
   flecheRetour(() => { ouvertId = ''; vue = ''; admin(); }, 'Retour à mes événements');
-  el('h2', nomDate(ev));
+  enteteEvenement(ev, 'participants');
   el('p', 'Collecte de contacts · ' + (ev.date ? jour(ev.date) : 'sans date') + ' · structure : ' + ev.structure, app, {className: 'discret'});
   // Le rappel passe au-dessus de la liste.
   const plusAncien = ev.participants.map(p => p.cree).filter(Boolean).sort()[0];
@@ -1314,23 +1477,18 @@ function pageContacts(data, ev) {
   ev.participants.forEach(p => {
     const l = el('div', '', g, {className: 'ligne'});
     const haut = el('div', '', l, {className: 'entete'});
-    const ouvrirP = () => { persId = p.id; persVue = 'gerer'; admin(); };
     const bloc = el('div', '', haut);
-    el('b', p.nom, bloc, {className: 'cliquable', title: 'Gérer ' + p.nom}).onclick = ouvrirP;
+    const nomP = el('b', p.nom, bloc, {className: 'cliquable', title: 'Gérer ' + p.nom});
     el('div', [p.mail, p.tel, p.msg ? (p.appli ? p.appli + ' : ' : '') + p.msg : ''].filter(Boolean).join(' · '), bloc, {className: 'discret'});
     const ac = el('div', '', haut, {className: 'actions'});
-    rond('roue', 'Gérer ' + p.nom, ac, ouvrirP);
-    rond('poubelle', 'Supprimer ' + p.nom, ac, () => confirmerSuppr(l, p));
+    ligneParticipant(data, ev, p, l, ac, nomP, true);
   });
   if (ev.participants.length) bouton('Tout supprimer', g, () => toutSupprimer(ev), 'danger');
 }
 
 function ficheCollecte(data, ev) {
   flecheRetour(() => { ouvertId = ''; vue = ''; admin(); }, 'Retour à mes événements');
-  const tete = el('div', '', app, {className: 'entete'});
-  el('h2', nomDate(ev), tete);
-  const act = el('div', '', tete, {className: 'actions'});
-  rond('partager', 'Partager (QR code à poser sur le stand)', act, () => { vue = 'partage'; admin(); });
+  enteteEvenement(ev, 'gerer');
   el('p', 'Collecte de contacts · ' + (ev.date ? jour(ev.date) : 'sans date') + ' · structure : ' + ev.structure, app, {className: 'discret'});
   const id = el('div', '', app, {className: 'carte'});
   el('div', 'Nom et date', id, {className: 'sous', style: 'margin-top:0'});
@@ -1359,75 +1517,60 @@ function ficheCollecte(data, ev) {
   coAdmins(data, ev);
   carteInvitation(ev);
 
-  if (data.principal) bouton('Supprimer l\'événement', app, () => {
-    if (confirm('Supprimer ' + ev.nom + ' et tous ses contacts ? Si tu en as besoin, pense à les exporter avant.'))
-      appel('adminSupprimerEvenement', [P.admin, ev.id], () => { ouvertId = ''; vue = ''; admin(); });
-  }, 'danger');
+  if (data.principal) { const bSupp = bouton('Supprimer l\'événement', app, () => demander(bSupp, 'Supprimer ' + ev.nom + ' ?', 'Tous ses contacts seront effacés. Si tu en as besoin, pense à les exporter avant.', () =>
+      appel('adminSupprimerEvenement', [P.admin, ev.id], () => { ouvertId = ''; vue = ''; admin(); })), 'danger'); }
 }
 
 /** QR code à poser sur la table : plein écran, à montrer aux participant·es. */
 function pagePartage(data, ev) {
   flecheRetour(() => { ouvertId = ''; vue = ''; admin(); }, 'Retour à mes événements');
-  const tete = el('div', '', app, {className: 'entete'});
-  el('h2', nomDate(ev), tete);
+  enteteEvenement(ev, 'partage');
   el('p', 'QR code à poser sur la table', app, {className: 'discret'});
   const msgEv = ev.mode === 'collecte' ? 'Laisse tes coordonnées à ' + ev.structure + ' :' : 'Rejoins l\'Étincel\' « ' + nomDate(ev).replace(/ \((.*)\)$/, ' du $1') + ' » :';
-  qrGrand(app, P.url + '?api=' + P.api + '&e=' + ev.id, {entete: tete, message: msgEv, contact: courrielLien(P.url + '?api=' + P.api + '&e=' + ev.id, msgEv), pdf: qr => pdfQR(ev, qr)});
+  qrGrand(app, P.url + '?api=' + P.api + '&e=' + ev.id, {message: msgEv, contact: courrielLien(P.url + '?api=' + P.api + '&e=' + ev.id, msgEv), pdf: qr => pdfQR(ev, qr)});
 }
 
-/** Roue dentée d'un·e participant·e : données, suspension, exclusion, suppression. */
-function pageGererPers(data, ev, p) {
-  flecheRetour(() => { persId = ''; admin(); }, 'Retour à l\'événement');
-  const t = el('h2', p.nom + ' ', app);
-  if (p.pronoms) el('span', p.pronoms, t, {className: 'pronoms'});
-  el('p', nomDate(ev), app, {className: 'discret'});
-  const coll = ev.mode === 'collecte';
-  if (p.suspendu) el('p', 'Suspendu·e pour cette Étincel\' : iel reste inscrit·e mais ne peut plus partager, et personne ne peut partager avec iel.', app, {style: 'font-weight:600'});
-  data.signalements.filter(s => s.viseId === p.id).forEach(s => signalement(data, s));
-  const a = el('div', '', app, {className: 'carte'});
-  el('h3', 'Actions', a);
-  const bSusp = coll ? el('span', '', a) : bouton('', a, () => {
-    const oui = !p.suspendu;
-    if (!confirm(oui ? 'Suspendre ' + p.nom + ' pour cette Étincel\' seulement ? Iel reste inscrit·e, mais ne peut plus partager et personne ne peut partager avec iel. Tu pourras réactiver.'
-                     : 'Réactiver ' + p.nom + ' ?')) return;
-    appel('adminSuspendre', [P.admin, p.id, oui], admin);
-  }, p.suspendu ? '' : 'danger');
-  if (!coll) bSusp.innerHTML = svgIcone(ICONES.pause) + (p.suspendu ? ' Réactiver' : ' Suspendre');
-  if (!coll) bouton('Exclure', a, () => {
-    if (confirm('Exclure ' + p.nom + ' de tous les événements ? Ses coordonnées ne permettront plus de rejoindre un événement.'))
-      appel('adminRetirer', [P.admin, p.id, true], () => { persId = ''; admin(); });
-  }, 'danger');
-  bouton('Supprimer', a, () => {
-    if (confirm('Supprimer ' + p.nom + ' de cet événement ?')) appel('adminRetirer', [P.admin, p.id, false], () => { persId = ''; admin(); });
-  }, 'danger');
-  if (!coll) el('p', 'Suspendre vaut pour cette Étincel\' seulement. Exclure vaut pour tous les événements.', a, {className: 'discret'});
-  const d = el('div', '', app, {className: 'carte'});
-  el('h3', 'Données', d);
-  if (data.principal || coll) appel('adminFiche', [P.admin, p.id], f => modifierPersonne(p, f, d, coll));
-  else el('p', 'Seul·e l\'admin principal·e peut modifier ou corriger les données.', d, {className: 'discret'});
+/** Réglages d'une personne, dépliés sous sa ligne : actions, puis données. */
+function contenuGererPers(z, data, ev, p, coll, fermer) {
+  if (p.suspendu) el('p', 'Suspendu·e pour cette Étincel\' : iel reste inscrit·e mais ne peut plus partager, et personne ne peut partager avec iel.', z, {style: 'font-weight:600;margin-top:0'});
+  data.signalements.filter(s => s.viseId === p.id).forEach(s => signalement(data, s, z));
+  if (!coll) {
+    const a = el('div', '', z);
+    const bSusp = bouton('', a, () => {
+      const oui = !p.suspendu;
+      demander(bSusp, oui ? 'Suspendre ' + p.nom + ' ?' : 'Réactiver ' + p.nom + ' ?', oui ? 'Pour cette Étincel\' seulement : iel reste inscrit·e, mais ne peut plus partager et personne ne peut partager avec iel. Tu pourras réactiver.' : '',
+        () => appel('adminSuspendre', [P.admin, p.id, oui], admin));
+    }, p.suspendu ? '' : 'danger');
+    bSusp.innerHTML = svgIcone(ICONES.pause) + (p.suspendu ? ' Réactiver' : ' Suspendre');
+    const bExc = bouton('Exclure', a, () => demander(bExc, 'Exclure ' + p.nom + ' ?', 'De tous les événements. Ses coordonnées ne permettront plus de rejoindre un événement.', () =>
+        appel('adminRetirer', [P.admin, p.id, true], () => { persId = ''; admin(); })), 'danger');
+    el('p', 'Suspendre vaut pour cette Étincel\' seulement. Exclure vaut pour tous les événements.', a, {className: 'discret', style: 'margin:4px 0 0'});
+  }
+  if (data.principal || coll) appel('adminFiche', [P.admin, p.id], f => modifierPersonne(p, f, z, coll, fermer));
+  else el('p', 'Seul·e l\'admin principal·e peut modifier ou corriger les données.', z, {className: 'discret'});
 }
 
-/** Icône partager d'un·e participant·e : son QR code (à lui montrer), l'envoi par messagerie, ses événements. */
-function pagePartagePers(data, ev, p) {
-  flecheRetour(() => { persId = ''; admin(); }, 'Retour à l\'événement');
-  el('p', nomDate(ev), app, {className: 'discret'});
-  const zone = el('div', '', app, {className: 'carte'});
+/** Lien et QR code d'une personne, dépliés sous sa ligne : QR (un toucher l'agrandit), envoi par messagerie, ses événements. */
+function contenuPartagePers(z, data, ev, p) {
+  const haut = el('div', '', z), bas = el('div', '', z);  // les deux demandes partent en même temps
   appel('adminContact', [P.admin, ev.id, p.id], c => {
-    qrGrand(zone, P.url + '?api=' + P.api + '&p=' + p.id, {nom: p.nom,
-      message: 'Lien personnel pour l\'Étincel\' de ' + ev.nom + ' du ' + jour(ev.date) + '. Ne le partage avec personne, il est individuel.',
-      contact: {tel: c.tel, appli: c.appli, msg: c.msg, courriel: courriel(p.nom, 'adminEnvoyerLien', [P.admin, ev.id, p.id]), mailConnu: !!c.mail},
-      note: 'Lien personnel de ' + p.nom + ' : montre-le-lui directement, sans le laisser affiché.'});
+    qrBascule(haut, P.url + '?api=' + P.api + '&p=' + p.id);
+    const rangee = el('div', '', haut, {className: 'actions'});
+    const zonePartage = el('div', '', haut);
+    partager(P.url + '?api=' + P.api + '&p=' + p.id, 'Lien personnel pour l\'Étincel\' de ' + ev.nom + ' du ' + jour(ev.date) + '. Ne le partage avec personne, il est individuel.',
+      zonePartage, {tel: c.tel, appli: c.appli, msg: c.msg, courriel: courriel(p.nom, 'adminEnvoyerLien', [P.admin, ev.id, p.id]), mailConnu: !!c.mail}, null, rangee);
+    copiable(P.url + '?api=' + P.api + '&p=' + p.id, haut);
+    el('p', 'Lien personnel de ' + p.nom + ' : montre-le-lui directement, sans le laisser affiché.', haut, {className: 'discret'});
   });
-  const e = el('div', '', app, {className: 'carte'});
-  el('h3', 'Événements de ' + p.nom, e);
   appel('adminEvenementsDe', [P.admin, p.id], liste => {
+    el('div', 'Événements de ' + p.nom, bas, {className: 'sous'});
     liste.forEach(x => {
-      const l = el('div', '', e, {className: 'ligne'});
+      const l = el('div', '', bas, {className: 'ligne'});
       el('b', x.nom, l);
       l.append(' · ' + jour(x.date) + ' · ' + ETATS[x.etat]);
       if (x.suspendu) el('span', 'suspendu·e', l, {className: 'pronoms'});
     });
-    el('p', 'Une suspension vaut pour une seule Étincel\'. Une exclusion vaut pour tous les événements.', e, {className: 'discret'});
+    el('p', 'Une suspension vaut pour une seule Étincel\'. Une exclusion vaut pour tous les événements.', bas, {className: 'discret'});
   });
 }
 
@@ -1437,19 +1580,20 @@ function carteInvitation(ev) {
   el('h3', 'QR code pour les co-admins', tete);
   el('p', 'À montrer aux futur·es co-admins uniquement. Chaque demande est à valider avant de donner accès.', c, {className: 'discret'});
   const msgInv = 'Invitation co-admin pour l\'Étincel\' « ' + ev.nom + ' du ' + jour(ev.date) + ' » :';
-  qrGrand(c, P.url + '?api=' + P.api + '&e=' + ev.id + '&invite=' + ev.invitation, {entete: tete,
+  qrGrand(c, P.url + '?api=' + P.api + '&e=' + ev.id + '&invite=' + ev.invitation, {entete: tete, petit: true,
     message: msgInv, contact: courrielLien(P.url + '?api=' + P.api + '&e=' + ev.id + '&invite=' + ev.invitation, msgInv), pdf: qr => pdfQR(ev, qr, true)});
   ev.demandes.forEach(d => {
     const l = el('div', '', c);
     el('b', 'Demande de ' + d.nom, l);
     el('div', [d.mail, d.tel].filter(Boolean).join(' · '), l, {className: 'discret'});
-    bouton('Accepter', l, () => appel('adminRepondre', [P.admin, ev.id, d.ref, true], admin));
-    bouton('Refuser', l, () => appel('adminRepondre', [P.admin, ev.id, d.ref, false], admin), 'danger');
+    const ra = el('div', '', l, {className: 'actions', style: 'justify-content:flex-end'});
+    rond('croix', 'Refuser', ra, () => appel('adminRepondre', [P.admin, ev.id, d.ref, false], admin));
+    rond('coche', 'Accepter', ra, () => appel('adminRepondre', [P.admin, ev.id, d.ref, true], admin));
   });
 }
 
 /** Corriger les données d'une personne inscrite, ou retirer un accord à sa demande. */
-function modifierPersonne(p, d, zone, coll) {
+function modifierPersonne(p, d, zone, coll, fermer) {
   el('p', 'À faire à la demande de la personne. Une coordonnée modifiée n\'est plus partagée : elle devra la cocher à nouveau.', zone, {className: 'discret'});
   const champs = {};
   [['nom', 'Prénom ou pseudo', 'text'], ['pronoms', 'Pronoms', 'text'], ['mail', 'E-mail', 'email'], ['tel', 'Téléphone', 'tel']].filter(c => !(coll && c[0] === 'pronoms'))
@@ -1460,15 +1604,15 @@ function modifierPersonne(p, d, zone, coll) {
     .forEach(m => el('option', m || 'Choisir…', champs.appli, {value: m}));
   champs.appli.value = d.appli;
   champs.msg = el('input', '', zone, {type: 'text', value: d.msg, placeholder: 'Identifiant ou pseudo'});
-  bouton('Enregistrer', zone, () => {
+  const okno = el('div', '', zone, {className: 'actions'});
+  if (fermer) rond('croix', 'Annuler', okno, fermer);
+  rond('coche', 'Enregistrer', okno, () => {
     const f = {};
     Object.keys(champs).forEach(k => f[k] = champs[k].value);
-    appel('adminModifier', [P.admin, p.id, f], () => { alert('Modifications enregistrées.'); admin(); });
+    appel('adminModifier', [P.admin, p.id, f], () => { toast('Modifications enregistrées.'); admin(); });
   });
-  if (d.partages) bouton('Retirer tous ses partages', zone, () => {
-    if (confirm('Retirer tous les partages de ' + p.nom + ' ?'))
-      appel('adminRetirerAccord', [P.admin, p.id, 'partages'], admin);
-  }, 'danger');
+  if (d.partages) { const bP = bouton('Retirer tous ses partages', zone, () => demander(bP, 'Retirer tous les partages de ' + p.nom + ' ?', '', () =>
+      appel('adminRetirerAccord', [P.admin, p.id, 'partages'], admin)), 'danger'); }
   if (d.suite) bouton('Retirer l\'accord « prochains événements »', zone, () =>
     appel('adminRetirerAccord', [P.admin, p.id, 'suite'], admin), 'danger');
 }
@@ -1477,71 +1621,80 @@ function coAdmins(data, ev) {
   const c = el('div', '', app, {className: 'carte'});
   el('h3', 'Co-admins', c);
   ev.admins.forEach(a => {
-    const l = el('div', '', c);
-    el('b', a.nom, l); el('br', '', l);
-    const zone = el('div', '', null);
-    if (a.cle) { const bQr = bouton('QR admin', l, () => {
-      if (zone.firstChild) { zone.textContent = ''; return voyant(bQr, zone); }
+    const l = el('div', '', c, {className: 'ligne'});
+    const haut = el('div', '', l, {className: 'entete'});
+    el('b', a.nom, haut);
+    const act = el('div', '', haut, {className: 'actions'});
+    const bas = el('div', '', l, {className: 'discret'});
+    if (a.creer) el('span', 'crée des événements', bas, {className: 'pronoms'});
+    if (a.excel) el('span', 'Excel des participant·es', bas, {className: 'pronoms'});
+    const defs = [];
+    if (data.principal) defs.push({cle: 'roue', icone: 'roue', titre: 'Modifier ' + a.nom, remplir: (z, fermer) => {
+      el('div', 'Prénom ou pseudo', z); const n = el('input', '', z, {value: a.nom});
+      el('div', 'E-mail', z); const m = el('input', '', z, {value: a.mail || '', type: 'email'});
+      el('div', 'Téléphone', z); const t = el('input', '', z, {value: a.tel || '', type: 'tel'});
+      const lc = el('label', '', z, {style: 'display:block;margin:8px 0 4px'});
+      const cr = el('input', '', lc, {type: 'checkbox', checked: !!a.creer}); lc.append(' Peut créer des événements');
+      const lx = el('label', '', z, {style: 'display:block;margin:4px 0'});
+      const ex = el('input', '', lx, {type: 'checkbox', checked: !!a.excel}); lx.append(' Peut télécharger l\'Excel des participant·es');
+      const bas2 = el('div', '', z, {className: 'actions'});
+      rond('croix', 'Annuler', bas2, fermer);
+      rond('coche', 'Enregistrer', bas2, () => {
+        const file = [];
+        if (n.value !== a.nom || m.value !== (a.mail || '') || t.value !== (a.tel || '')) file.push(['adminModifierCoAdmin', [P.admin, a.cle, n.value, m.value, t.value]]);
+        if (cr.checked !== !!a.creer) file.push(['adminAutoriserCreation', [P.admin, a.cle, cr.checked]]);
+        if (ex.checked !== !!a.excel) file.push(['adminAutoriserExcel', [P.admin, a.cle, ex.checked]]);
+        if (!file.length) return fermer();
+        const suite = i => i < file.length ? appel(file[i][0], file[i][1], () => suite(i + 1)) : admin();
+        suite(0);
+      });
+      const bD = bouton('Supprimer ses données (tous les événements)', z, () => demander(bD, 'Supprimer les données de ' + a.nom + ' ?', 'Elle perd son accès co-admin à tous les événements.', () =>
+        appel('adminSupprimerCoAdmin', [P.admin, a.cle], admin)), 'lien-discret');
+    }});
+    if (a.cle) defs.push({cle: 'partager', icone: 'partager', titre: 'QR code et lien de ' + a.nom, remplir: z => {
       const adresse = P.url + '?api=' + P.api + '&admin=' + a.cle;
-      el('h3', a.nom, zone, {className: 'nomqr'});
-      const qr = el('div', '', zone, {className: 'qr'});
-      if (window.QRCode) new QRCode(qr, {text: adresse, width: 220, height: 220});
-      el('p', 'Ce QR code est réservé à ' + a.nom + '. Merci de le lui montrer directement, sans l\'imprimer ni le laisser affiché.', zone, {className: 'discret'});
-      copiable(adresse, zone);
-      partager(adresse, 'Ton accès personnel co-admin pour « ' + ev.nom + ' », à garder pour toi :', zone, {mailConnu: !!a.mailOk, courriel: courriel(a.nom, 'adminEnvoyerAcces', [P.admin, ev.id, a.cle])});
-      voyant(bQr, zone);
-    }); }
-    const envoi = el('div', '', null);
-    if (a.cle) { const bLienCo = bouton('Lien', l, () => {
-      if (envoi.firstChild) { envoi.textContent = ''; return voyant(bLienCo, envoi); }
-      lienAEnvoyer(envoi, P.url + '?api=' + P.api + '&admin=' + a.cle,
-        'Accès personnel co-admin pour « ' + ev.nom + ' ». Ne le partage avec personne, il est individuel.',
-        {tel: a.tel, mailConnu: !!a.mailOk, courriel: courriel(a.nom, 'adminEnvoyerAcces', [P.admin, ev.id, a.cle])});
-      voyant(bLienCo, envoi);
-    }); }
-    const edition = el('div', '', null);
-    if (data.principal) {
-      const ligneCase = el('label', '', l, {style: 'display:block;margin:6px 0'});
-      const case_ = el('input', '', ligneCase, {type: 'checkbox', checked: !!a.creer});
-      ligneCase.append(' Peut créer des événements');
-      case_.onchange = () => appel('adminAutoriserCreation', [P.admin, a.cle, case_.checked], admin);
-      const ligneX = el('label', '', l, {style: 'display:block;margin:6px 0'});
-      const caseX = el('input', '', ligneX, {type: 'checkbox', checked: !!a.excel});
-      ligneX.append(' Peut télécharger l\'Excel des participant·es');
-      caseX.onchange = () => appel('adminAutoriserExcel', [P.admin, a.cle, caseX.checked], admin);
-    }
-    if (data.principal) { const bModCo = bouton('Modifier', l, () => {
-      if (edition.firstChild) { edition.textContent = ''; return voyant(bModCo, edition); }
-      voyant(bModCo, {firstChild: true});
-      el('div', 'Prénom ou pseudo', edition); const n = el('input', '', edition, {value: a.nom});
-      el('div', 'E-mail', edition); const m = el('input', '', edition, {value: a.mail, type: 'email'});
-      el('div', 'Téléphone', edition); const t = el('input', '', edition, {value: a.tel || '', type: 'tel'});
-      bouton('Enregistrer', edition, () => appel('adminModifierCoAdmin', [P.admin, a.cle, n.value, m.value, t.value], admin));
-      bouton('Supprimer ses données', edition, () => {
-        if (confirm('Supprimer les données de co-admin de ' + a.nom + ', pour tous les événements ?'))
-          appel('adminSupprimerCoAdmin', [P.admin, a.cle], admin);
-      }, 'danger');
-    }); }
-    if (data.principal) bouton('Retirer', l, () => {
-      if (confirm('Retirer l\'accès co-admin de ' + a.nom + ' pour cet événement ?'))
-        appel('adminRevoquer', [P.admin, ev.id, a.cle], admin);
-    }, 'danger');
-    l.appendChild(zone);
-    l.appendChild(envoi);
-    l.appendChild(edition);
+      qrBascule(z, adresse);
+      el('p', 'Ce QR code est réservé à ' + a.nom + '. Merci de le lui montrer directement, sans l\'imprimer ni le laisser affiché.', z, {className: 'discret'});
+      partager(adresse, 'Accès personnel co-admin pour « ' + ev.nom + ' », à garder pour toi. Ne le partage avec personne, il est individuel.', z,
+        {tel: a.tel, mailConnu: !!a.mailOk, courriel: courriel(a.nom, 'adminEnvoyerAcces', [P.admin, ev.id, a.cle])}, null, null, ['WhatsApp', 'SMS', 'E-mail']);
+      copiable(adresse, z);
+    }});
+    if (data.principal) defs.push({cle: 'poubelle', icone: 'poubelle', titre: 'Retirer ' + a.nom, remplir: (z, fermer) =>
+      confirmation(z, 'Retirer ' + a.nom + ' ?', 'Son accès co-admin à cet événement sera retiré.', fermer, () => appel('adminRevoquer', [P.admin, ev.id, a.cle], admin))});
+    panneauxLigne(l, act, defs);
   });
   const libres = data.annuaire.filter(n => !ev.admins.some(a => a.nom === n));
   if (libres.length) {
-    el('div', 'Reprendre une personne déjà co-admin', c);
+    el('div', 'Reprendre une personne déjà co-admin', c, {className: 'sous'});
     const choix = el('select', '', c);
     libres.forEach(n => el('option', n, choix, {value: n}));
-    bouton('Ajouter', c, () => appel('adminAjouter', [P.admin, ev.id, choix.value, '', true], admin));
+    const rr = el('div', '', c, {className: 'actions', style: 'justify-content:flex-end'});
+    rond('coche', 'Ajouter cette personne', rr, () => appel('adminAjouter', [P.admin, ev.id, choix.value, '', true], admin));
   }
-  el('div', 'Ajout Co-Admin : prénom ou pseudo', c); const nom = el('input', '', c);
+  el('div', 'Ajout Co-Admin : prénom ou pseudo', c, {className: 'sous'}); const nom = el('input', '', c);
   el('div', 'E-mail', c); const mail = el('input', '', c, {type: 'email'});
   el('div', 'Téléphone', c); const tel = el('input', '', c, {type: 'tel'});
   el('div', 'Un des deux suffit, à son choix.', c, {style: 'font-size:13px;opacity:.8'});
-  bouton('Nommer co-admin', c, () => appel('adminAjouter', [P.admin, ev.id, nom.value, mail.value, false, tel.value], admin));
+  const lc = el('label', '', c, {style: 'display:block;margin:8px 0 4px'});
+  const cr = el('input', '', lc, {type: 'checkbox'}); lc.append(' Peut créer des événements');
+  const lx = el('label', '', c, {style: 'display:block;margin:4px 0'});
+  const ex = el('input', '', lx, {type: 'checkbox'}); lx.append(' Peut télécharger l\'Excel des participant·es');
+  const vr = el('div', '', c, {className: 'actions', style: 'justify-content:flex-end'});
+  rond('coche', 'Valider l\'ajout du co-admin', vr, () => {
+    const sortie = () => admin();
+    appel('adminAjouter', [P.admin, ev.id, nom.value, mail.value, false, tel.value], () => {
+      if (!cr.checked && !ex.checked) return sortie();
+      // Les deux options se règlent sur le nouvel accès : on le retrouve par son nom dans la liste à jour.
+      appel('adminListe', [P.admin], d => {
+        const e2 = d.evenements.filter(x => x.id === ev.id)[0], n2 = e2 && e2.admins.filter(x => x.nom === nom.value.trim())[0];
+        const file = [];
+        if (n2 && cr.checked) file.push(['adminAutoriserCreation', [P.admin, n2.cle, true]]);
+        if (n2 && ex.checked) file.push(['adminAutoriserExcel', [P.admin, n2.cle, true]]);
+        const suite = i => i < file.length ? appel(file[i][0], file[i][1], () => suite(i + 1)) : sortie();
+        suite(0);
+      });
+    });
+  });
 }
 
 if (P.admin) { document.body.classList.add('est-admin'); admin(); }
