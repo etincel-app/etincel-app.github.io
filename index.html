@@ -1383,6 +1383,9 @@ function liste(data) {
       if (data.principal) v.append(' · à jour ✓');
     }
   }
+  const sp = el('p', '', app, {className: 'discret', style: 'text-align:center;margin:0 0 8px;font-size:.85em'});
+  const lsp = el('a', 'En savoir plus sur l\'Étincel\'', sp, {href: 'savoir-plus.html', style: 'color:inherit'});
+  if (window.matchMedia('(min-width:700px) and (hover:hover) and (pointer:fine)').matches) { lsp.target = '_blank'; lsp.rel = 'noopener'; }
   if (!data.peutCreer) return;
   const f = el('div', '', fNouveau, {className: 'carte'});
   el('h3', 'Nouvel événement', f);
