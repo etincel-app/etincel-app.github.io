@@ -74,7 +74,19 @@ a.btn:active{background:var(--bt2)}
      el('b','Taille du texte',panneau);const tl=el('div','',panneau,{className:'tailles'});
      const tb=[['petit','Petit',13],['moyen','Moyen',16],['grand','Grand',19]].map(([id,nom,px])=>{const b=el('button',nom,tl,{type:'button'});b.style.fontSize=px+'px';b.onclick=()=>{const p=lire();p.taille=id;ecrire(p);appliquer();mt()};return[b,id]});
      const mt=()=>tb.forEach(([b,id])=>b.classList.toggle('choisi',(lire().taille||'moyen')===id));mt()};
-    document.getElementById('partager').onclick = async () => {
+    (() => {  // « Comment ça marche » : l'image s'affiche en grand sur la page ; pince pour zoomer, un clic la referme
+  const lien = document.querySelector('.schema a');
+  const voile = document.createElement('div');
+  voile.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;overflow:auto;touch-action:pan-x pan-y pinch-zoom;cursor:zoom-out';
+  const img = new Image(); img.alt = 'Comment ça marche'; img.style.cssText = 'max-width:100%;max-height:100%;margin:auto;background:#fff;border-radius:6px';
+  const note = document.createElement('div'); note.textContent = 'Pince pour zoomer · touche pour fermer'; note.style.cssText = 'position:fixed;left:0;right:0;bottom:10px;text-align:center;color:#fff;font:13px system-ui,sans-serif;opacity:.85;pointer-events:none';
+  voile.append(img, note); document.body.append(voile);
+  const fermer = () => { voile.style.display = 'none'; document.body.style.overflow = ''; };
+  lien.onclick = e => { e.preventDefault(); img.src = lien.getAttribute('href'); voile.style.display = 'flex'; document.body.style.overflow = 'hidden'; };
+  voile.onclick = fermer;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
+})();
+document.getElementById('partager').onclick = async () => {
   const url = location.href.split('#')[0], texte = 'Regarde j\'ai trouvé cette appli pour ton activité, je pense que ça peut t\'intéresser.';
   try {
     if (navigator.share) return await navigator.share({title: 'Étincel\'', text: texte, url});
