@@ -48,7 +48,7 @@ code{background:var(--pale);border-radius:6px;padding:1px 5px;font-size:14px}
 <main style="position:relative">
 <button id="reg" type="button" aria-label="Paramètres" title="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 <div id="panneau" hidden></div>
-<div class="top" style="padding-top:44px"><img src="icone-192.png" alt=""><h1>Installer mon Étincel'</h1></div>
+<div class="top" style="padding-top:44px"><img src="icone-ronde-192.png" alt=""><h1>Installer mon Étincel'</h1></div>
 <p class="sous">6 étapes, environ 10 minutes.<br>Il te faut un compte Google et un ordinateur.</p>
 <p class="lienmaj"><a href="#maj">Déjà installé ? Mettre à jour ↓</a></p>
 
@@ -56,7 +56,7 @@ code{background:var(--pale);border-radius:6px;padding:1px 5px;font-size:14px}
 <p><b><u>Si tu as une adresse Gmail pour ton organisation, connecte-toi à ce compte dans un onglet de navigation privée.</u></b></p>
 <p>Tu peux aussi créer une adresse Gmail du type <code>MONORGA.etincel@gmail.com</code> : les coordonnées restent séparées de ton compte personnel.</p></div>
 
-<div class="etape"><div class="rond">1</div><div class="corps"><h2>Copie le Sheet</h2><p>C'est ta base de données, chez toi. Ne la partage pas : elle contiendra les coordonnées des participant·es à tes Étincel'.</p><a class="btn" href="https://docs.google.com/spreadsheets/d/1wvhr8RBUT732Q3cAOgYSq3UTHUVUQ9mSyrYArYFXGMI/copy" target="_blank" rel="noopener">Copier le Sheet modèle</a><p>Colle le lien dans la barre d'adresse de navigation privée et valide.</p><p>Renomme le Sheet apparu dans ton Drive en <code>Etincel_MONORGA</code>.</p></div></div>
+<div class="etape"><div class="rond">1</div><div class="corps"><h2>Copie le Sheet</h2><p>C'est ta base de données, chez toi. Ne la partage pas : elle contiendra les coordonnées des participant·es à tes Étincel'.</p><a class="btn" href="https://docs.google.com/spreadsheets/d/1wvhr8RBUT732Q3cAOgYSq3UTHUVUQ9mSyrYArYFXGMI/copy" target="_blank" rel="noopener" onclick="compter('clic', (document.getElementById('v').textContent || '').replace(/^v/, ''))">Copier le Sheet modèle</a><p>Colle le lien dans la barre d'adresse de navigation privée et valide.</p><p>Renomme le Sheet apparu dans ton Drive en <code>Etincel_MONORGA</code>.</p></div></div>
 <div class="etape"><div class="rond">2</div><div class="corps"><h2>Ouvre Apps Script</h2><p>Ouvre le Sheet par un double clic. Dans le menu du haut : <b>Extensions › Apps Script</b>.</p><p>Le script est déjà intégré au document.</p></div></div>
 <div class="etape"><div class="rond">3</div><div class="corps"><h2>Lance « installer »</h2><p>Choisis <code>installer</code> dans la liste du haut, puis <b>Exécuter</b>.</p><p>Un écran Google te met en garde : accepte les accès demandés. Au besoin : <b>Paramètres avancés</b>, puis <b>Accéder à Etincel (non sécurisée)</b>. C'est ton propre script. Aucun danger.</p></div></div>
 <div class="etape"><div class="rond">4</div><div class="corps"><h2>Déploie</h2><p><b>Déployer › Nouveau déploiement</b>. Clique sur la roue dentée <i>(à gauche)</i> et sélectionne <b>« Application Web »</b>.</p><p>Exécuter en tant que : <b>Moi</b>. Accès : <b>Tout le monde</b>. Puis <b>Déployer</b>.</p></div></div>
@@ -69,6 +69,7 @@ code{background:var(--pale);border-radius:6px;padding:1px 5px;font-size:14px}
 <a class="btn clair" href="LISEZMOI-installer.pdf">Guide d'installation complet (PDF)</a>
 <p class="discret">Tes données restent dans ton Google Drive.</p>
 </main>
+<script src="compteur.js"></script>
 <script>
     const PREFS='etincel_prefs',VARS=['--fond','--texte','--titre','--titre2','--bt','--bt2','--bord','--bord2','--discret','--pale','--pale2'];
     const lire=()=>{try{return JSON.parse(localStorage.getItem(PREFS)||'{}')||{}}catch(e){return{}}},ecrire=p=>{try{localStorage.setItem(PREFS,JSON.stringify(p))}catch(e){}};
@@ -95,7 +96,20 @@ code{background:var(--pale);border-radius:6px;padding:1px 5px;font-size:14px}
      el('b','Taille du texte',panneau);const tl=el('div','',panneau,{className:'tailles'});
      const tb=[['petit','Petit',13],['moyen','Moyen',16],['grand','Grand',19]].map(([id,nom,px])=>{const b=el('button',nom,tl,{type:'button'});b.style.fontSize=px+'px';b.onclick=()=>{const p=lire();p.taille=id;ecrire(p);appliquer();mt()};return[b,id]});
      const mt=()=>tb.forEach(([b,id])=>b.classList.toggle('choisi',(lire().taille||'moyen')===id));mt()};
-    let fichier = '';
+    function compter(evt, version, graine) {
+  try {
+    const u = window.URL_COMPTEUR;
+    if (!u || u.indexOf('https://script.google.com/') !== 0 || typeof fetch !== 'function') return;
+    const envoyer = r => { fetch(u, {method: 'POST', mode: 'no-cors', keepalive: true, headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({e: evt, r: r || '', v: String(version || '')})}).catch(() => {}); };
+    if (evt !== 'install') { envoyer(''); return; }
+    if (localStorage.getItem('etincel_compte')) return;
+    localStorage.setItem('etincel_compte', '1');
+    const brut = new TextEncoder().encode('etincel|' + (graine || Math.random()));
+    if (!(window.crypto && crypto.subtle)) { envoyer(String(Math.random()).slice(2, 14)); return; }
+    crypto.subtle.digest('SHA-256', brut).then(h => envoyer(Array.from(new Uint8Array(h)).slice(0, 6).map(x => x.toString(16).padStart(2, '0')).join(''))).catch(() => {});
+  } catch (e) {}
+}
+let fichier = '';
 fetch('version.json?' + Date.now()).then(r => r.json()).then(v => {
   fichier = v.fichier; document.getElementById('v').textContent = 'v' + v.version;
 }).catch(() => { document.getElementById('v').textContent = ''; });

@@ -20,6 +20,8 @@ main{max-width:520px;margin:0 auto;padding:18px 10px 40px;position:relative}
 .devise{color:#04323f;font-weight:600;margin:4px 0 26px}
 a.btn{display:block;margin:14px 0;padding:16px 18px;font-size:17px;text-align:center;color:#fff;background:var(--bt);border-radius:14px;text-decoration:none;font-weight:700}
 a.btn:active{background:var(--bt2)}
+a.btn.inactif{background:#cfc8c2;color:#6f655e;pointer-events:none;cursor:default}
+a.btn small{display:block;font-size:13px;font-weight:400;margin-top:3px}
 .schema{text-align:center;margin-top:26px}
 .schema a{display:flex;width:80px;height:80px;margin:0 auto;border-radius:18px;background:var(--bt);align-items:center;justify-content:center}
 .schema div{margin-top:8px;color:var(--titre);font-weight:700}
@@ -85,6 +87,15 @@ a.btn:active{background:var(--bt2)}
   lien.onclick = e => { e.preventDefault(); img.src = lien.getAttribute('href'); voile.style.display = 'flex'; document.body.style.overflow = 'hidden'; };
   voile.onclick = fermer;
   document.addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
+})();
+(() => {  // guides pas encore déposés sur GitHub (erreur 404) : bouton grisé, avec « Mise à jour en cours »
+  document.querySelectorAll('a.btn[href$=".pdf"]').forEach(a => {
+    fetch(a.getAttribute('href'), {method: 'HEAD', cache: 'no-store'}).then(r => {
+      if (r.status !== 404) return;
+      a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); a.classList.add('inactif');
+      const p = document.createElement('small'); p.textContent = 'Mise à jour en cours'; a.append(p);
+    }).catch(() => {});  // hors connexion : on laisse le bouton actif
+  });
 })();
 document.getElementById('partager').onclick = async () => {
   const url = location.href.split('#')[0], texte = 'Regarde j\'ai trouvé cette appli pour ton activité, je pense que ça peut t\'intéresser.';
