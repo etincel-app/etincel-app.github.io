@@ -100,7 +100,7 @@ code{background:var(--pale);border-radius:6px;padding:1px 5px;font-size:14px}
   try {
     const u = window.URL_COMPTEUR;
     if (!u || u.indexOf('https://script.google.com/') !== 0 || typeof fetch !== 'function') return;
-    const envoyer = r => { fetch(u, {method: 'POST', mode: 'no-cors', keepalive: true, headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({e: evt, r: r || '', v: String(version || '')})}).catch(() => {}); };
+    const envoyer = r => { fetch(u + '?e=' + encodeURIComponent(evt) + '&r=' + encodeURIComponent(r || '') + '&v=' + encodeURIComponent(String(version || '')), {mode: 'no-cors', keepalive: true}).catch(() => {}); };
     if (evt !== 'install') { envoyer(''); return; }
     if (localStorage.getItem('etincel_compte')) return;
     localStorage.setItem('etincel_compte', '1');
@@ -118,7 +118,7 @@ document.getElementById('copier').onclick = async () => {
   retour.textContent = 'Un instant…'; zone.hidden = true;
   try {
     const texte = await (await fetch(fichier + '?' + Date.now())).text();
-    if (!texte.includes('function installer')) throw new Error('fichier');
+    if (!texte.includes('function installer')) throw new Error('fichier'); compter('maj', (document.getElementById('v').textContent || '').replace(/^v/, ''));
     try { await navigator.clipboard.writeText(texte); retour.textContent = '✓ Code copié : colle-le dans Apps Script.'; }
     catch (e) { zone.value = texte; zone.hidden = false; zone.select(); retour.textContent = document.execCommand('copy') ? '✓ Code copié : colle-le dans Apps Script.' : 'Sélectionne tout le texte ci-dessous (Ctrl+A), puis copie-le (Ctrl+C).'; }
   } catch (e) { retour.textContent = 'Le code n\'a pas pu être chargé. Réessaie dans un instant.'; }

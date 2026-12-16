@@ -320,7 +320,8 @@ function compter(evt, version, graine) {
   try {
     const u = window.URL_COMPTEUR;
     if (!u || u.indexOf('https://script.google.com/') !== 0 || typeof fetch !== 'function') return;
-    const envoyer = r => { fetch(u, {method: 'POST', mode: 'no-cors', keepalive: true, headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({e: evt, r: r || '', v: String(version || '')})}).catch(() => {}); };
+    const envoyer = r => { fetch(u + '?e=' + encodeURIComponent(evt) + '&r=' + encodeURIComponent(r || '') + '&v=' + encodeURIComponent(String(version || '')), {mode: 'no-cors', keepalive: true}).catch(() => {}); };
+    if (evt === 'appli') { if (localStorage.getItem('etincel_compte_appli')) return; localStorage.setItem('etincel_compte_appli', '1'); envoyer(''); return; }
     if (evt !== 'install') { envoyer(''); return; }
     if (localStorage.getItem('etincel_compte')) return;
     localStorage.setItem('etincel_compte', '1');
@@ -1251,6 +1252,7 @@ function boutonInstaller(parent) {
   const b = el('button', 'Installer l\'appli sur cet appareil', z, {style: 'width:100%'});
   const aide = el('p', '', z, {className: 'discret', hidden: true});
   b.onclick = () => {
+    compter('appli', '');  // compteur anonyme (facultatif) : une fois par appareil
     if (INVITE_INSTALL) { INVITE_INSTALL.prompt(); INVITE_INSTALL = null; return; }
     aide.textContent = /iphone|ipad|ipod/i.test(navigator.userAgent)
       ? 'Sur iPhone : touche le bouton Partager de Safari, puis « Sur l\'écran d\'accueil ».'
