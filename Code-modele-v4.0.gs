@@ -1,6 +1,6 @@
 /** Étincel' : script du Sheet modèle. Les données restent dans ce Sheet ; l'écran est la page commune (URL_FRONT). */
 const TABLES = {
-  Evenements: ['id', 'nom', 'date', 'jours', 'feuille', 'delai', 'mention', 'mode', 'structure', 'smail', 'stel', 'conservation', 'max', 'champs'],
+  Evenements: ['id', 'nom', 'date', 'jours', 'feuille', 'delai', 'mention', 'mode', 'structure', 'smail', 'stel', 'conservation', 'max', 'champs', 'structures'],
   Participants: ['id', 'event', 'nom', 'pronoms', 'mail', 'tel', 'msg', 'appli', 'cree', 'lien', 'empreinte', 'suite', 'orga', 'pause', 'reserve', 'statut', 'offre', 'reponses', 'contacte'],
   Signalements: ['id', 'date', 'event', 'par', 'vise', 'viseId', 'motif', 'note', 'classe', 'eventId', 'viseEmpreinte'],
   Admins: ['cle', 'nom', 'mail', 'event', 'par', 'masque', 'tel', 'creer', 'excel'],
@@ -141,7 +141,7 @@ function doGet(e) {
 function infosEvenement(eventId) {
   const ev = evenement_(eventId);
   return { nom: ev.nom, date: ev.date, debut: debut_(ev), fin: fin_(ev), etat: etat_(ev), mention: ev.mention, mode: mode_(ev),
-    structure: ev.structure || ev.nom, smail: ev.smail, stel: ev.stel,
+    structure: structNom_(ev), structures: mode_(ev) === 'collecte' ? structures_(ev) : [], smail: ev.smail, stel: ev.stel,
     sansDate: !ev.date && mode_(ev) !== 'collecte', complet: mode_(ev) !== 'collecte' && places_(ev.id) >= capacite_(ev), champs: champs_(ev) };
 }
 /* ---------- Limites, liste d'attente ---------- */
@@ -344,7 +344,7 @@ function inscrire(eventId, f) {
     }
     ajouter_('Participants', moi);
     if (f.admin) masquer_(f.admin, moi);
-    if (mode_(ev) === 'collecte') courrier = { type: 'collecte', mail: moi.mail, lien: moi.lien, orga: ev.structure || ev.nom, contact: contact_(ev) };
+    if (mode_(ev) === 'collecte') courrier = { type: 'collecte', mail: moi.mail, lien: moi.lien, orga: structNom_(ev), contact: contact_(ev) };
     else courrier = { type: type, mail: moi.mail, lien: moi.lien, nom: sujetEv_(ev), contact: contact_(ev) };
     return moi.id;
   });
@@ -358,7 +358,7 @@ function envoyerLien_(c) {
   try {
     if (c.type === 'collecte') {
       courrierLien_(c.mail, c.orga + ' a bien reçu tes coordonnées', '', {
-        texte: 'Tes coordonnées ont été transmises à ' + c.orga + '.' + (c.contact ? '\nContact : ' + c.contact : ''),
+        texte: 'Tes coordonnées ont été transmises à ' + c.orga + '.' + (c.contact ? '\n\n' + c.contact : ''),
         petitLien: { texte: 'Supprimer mes coordonnées', url: c.lien } });
     } else if (c.type === 'attente') {
       courrierLien_(c.mail, 'Tu es sur liste d\'attente pour ' + c.nom,
@@ -451,7 +451,45 @@ const TEXTE_ADMIN_ = { texte: 'Bienvenue dans Étincel\' ! Voici le lien vers to
 const TEXTE_COADMIN_ = { texte: 'Tu as été nommé·e co-admin de cette Étincel\'. Voici ton lien personnel pour participer à l\'organisation. Garde-le pour toi.', individuel: false };
 const PIED_TEXTE_ = 'Cet événement a été généré grâce à Étincel\', toi aussi crée tes propres rencontres.';
 function sujetEv_(ev) { return ev.nom + (ev.date ? ' du ' + dateFr_(ev.date) : ''); }
-function contact_(ev) { return [ev.stel, ev.smail].filter(Boolean).join(' · '); }
+/** Collecte : jusqu'à 5 structures organisatrices, chacune avec nom, prénom, téléphone et e-mail (colonne « structures », en JSON). */
+const MAX_STRUCTURES = 5;
+function structures_(ev) {
+  let l = [];
+  try { l = JSON.parse(ev.structures || '[]'); } catch (e) { l = []; }
+  l = (Array.isArray(l) ? l : []).map(function (x) { return { s: String(x.s || ''), p: String(x.p || ''), t: String(x.t || ''), m: String(x.m || '') }; })
+    .filter(function (x) { return x.s || x.p; });
+  // Événement créé avant : sa structure unique devient la première.
+  if (!l.length && mode_(ev) === 'collecte' && (ev.structure || ev.stel || ev.smail)) l = [{ s: ev.structure || '', p: '', t: ev.stel || '', m: ev.smail || '' }];
+  return l;
+}
+function noms_(liste) {
+  const n = liste.map(function (x) { return x.s || x.p; });
+  return n.length > 1 ? n.slice(0, -1).join(', ') + ' et ' + n[n.length - 1] : (n[0] || '');
+}
+/** Nom affiché de l'organisation : les structures (collecte), sinon le nom de l'événement. */
+function structNom_(ev) { return (mode_(ev) === 'collecte' ? noms_(structures_(ev)) : '') || ev.nom; }
+function lignesStructures_(liste) {
+  return liste.map(function (x) {
+    return (x.s || x.p) + ' : ' + [x.s ? x.p : '', x.t, x.m].filter(Boolean).join(' · ');
+  }).join('\n');
+}
+function structuresValides_(entree, smail, stel) {
+  let l = Array.isArray(entree) ? entree : [{ s: entree, p: '', t: stel, m: smail }];
+  l = l.map(function (x) { return { s: texte_(x && x.s, 80), p: texte_(x && x.p, 40), t: texte_(x && x.t, 30), m: texte_(x && x.m, 120) }; })
+    .filter(function (x) { return x.s || x.p || x.t || x.m; });
+  if (!l.length) throw new Error('Indique au moins une structure organisatrice.');
+  if (l.length > MAX_STRUCTURES) throw new Error('Cinq structures au maximum.');
+  l.forEach(function (x, i) {
+    const n = l.length > 1 ? ' (structure ' + (i + 1) + ')' : '';
+    if (!x.s && !x.p) throw new Error('Indique le nom de la structure ou un prénom' + n + '.');
+    if (!x.t && !x.m) throw new Error('Indique un téléphone ou un e-mail' + n + '.');
+    if (x.m && !mailValide_(x.m)) throw new Error('Cette adresse e-mail ne semble pas valide' + n + '.');
+    if (x.t && x.t.replace(/\D/g, '').length < 6) throw new Error('Ce numéro de téléphone ne semble pas valide' + n + '.');
+  });
+  return l;
+}
+function champsStructures_(l) { return { structure: noms_(l), structures: JSON.stringify(l), smail: l[0].m, stel: l[0].t }; }
+function contact_(ev) { return mode_(ev) === 'collecte' ? lignesStructures_(structures_(ev)) : [ev.stel, ev.smail].filter(Boolean).join(' · '); }
 function htmlEchappe_(t) {
   return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -825,7 +863,7 @@ function adminListe_(cle) {
       max: Math.floor(Number(ev.max)) || 0, capacite: capacite_(ev), quota: quota_(ev), repere: repere_(), champs: champs_(ev),
       inscrits: gens.filter(function (x) { return x.event === ev.id && ['', 'offre'].indexOf(statutEff_(x)) >= 0; }).length,
       id: ev.id, nom: ev.nom, date: ev.date, jours: ev.jours, delai: ev.delai, mention: ev.mention, mode: mode_(ev),
-      structure: ev.structure || ev.nom, smail: ev.smail, stel: ev.stel, conservation: ev.conservation,
+      structure: structNom_(ev), structures: mode_(ev) === 'collecte' ? structures_(ev) : [], smail: ev.smail, stel: ev.stel, conservation: ev.conservation,
       debut: debut_(ev), fin: fin_(ev), etat: etat_(ev),
       participants: gens.filter(function (x) { return x.event === ev.id; })
         .map(function (x) {
@@ -893,13 +931,14 @@ function adminCreer(cle, nom, date, delai, jours, mention, mode, structure, smai
   if (!r.principal && !r.creer) throw new Error('La création d\'événements est confiée à l\'admin principal·e.');
   const collecte = mode === 'collecte';
   if (!texte_(nom, 80) || !(/^\d{4}-\d{2}-\d{2}$/.test(date) || (collecte && !date))) throw new Error('Merci d\'indiquer un nom et une date.');
+  const sts = collecte ? structuresValides_(structure, smail, stel) : null;
   const durees = collecte ? { delai: '0', jours: '365' } : durees_(delai, jours);
   const mois = Math.floor(Number(conservation));
   return verrou_(function () {
     const idEv = jeton_().slice(0, 12);
     ajouter_('Evenements', { id: idEv, nom: texte_(nom, 80), date: collecte ? texte_(date, 10) : date,
       jours: durees.jours, delai: durees.delai, mention: collecte ? 'ephemere' : mention === 'suite' ? 'suite' : 'ephemere', mode: collecte ? 'collecte' : mode === 'lumiere' ? 'lumiere' : 'mystere',
-      structure: collecte ? texte_(structure, 80) : '', smail: collecte ? texte_(smail, 120) : '', stel: collecte ? texte_(stel, 30) : '',
+      structure: collecte ? noms_(sts) : '', structures: collecte ? JSON.stringify(sts) : '', smail: collecte ? sts[0].m : '', stel: collecte ? sts[0].t : '',
       conservation: collecte && mois >= 1 && mois <= 120 ? String(mois) : '',
       feuille: creerFeuilleEvenement_(texte_(nom, 80), date) });
     if ((!collecte && photoPart) || photoLogo) ligneEv_(idEv, { part: !collecte && photoPart ? '1' : '', logo: photoLogo ? '1' : '' });
@@ -921,7 +960,7 @@ function adminDupliquer(cle, eventId) {
     const ev = evenement_(eventId);
     const idEv = jeton_().slice(0, 12);
     ajouter_('Evenements', { id: idEv, nom: ev.nom, date: '', jours: ev.jours, delai: ev.delai, mention: ev.mention, mode: ev.mode,
-      structure: ev.structure, smail: ev.smail, stel: ev.stel, conservation: ev.conservation, max: ev.max, champs: ev.champs,
+      structure: ev.structure, structures: ev.structures, smail: ev.smail, stel: ev.stel, conservation: ev.conservation, max: ev.max, champs: ev.champs,
       feuille: creerFeuilleEvenement_(ev.nom, '') });
     const l = lirePhotos_('Photos événement').filter(function (x) { return x.event === eventId; })[0];
     if (l) ligneEv_(idEv, { data: l.data, part: l.part, logo: l.logo });
@@ -1132,13 +1171,14 @@ function adminSupprimerEvenement(cle, eventId) {
 }
 
 /** Mode collecte : coordonnées de la structure et durée de conservation (en mois, vide = sans limite). */
-function adminStructure(cle, eventId, structure, smail, stel, conservation) {
+function adminStructure(cle, eventId, structures, a, b, c) {
   if (!peut_(role_(cle), eventId)) throw new Error('Cet accès est réservé à l\'équipe d\'organisation.');
-  const mois = Math.floor(Number(conservation));
+  const ancien = !Array.isArray(structures);  // ancienne page : (structure, e-mail, téléphone, conservation)
+  const sts = structuresValides_(structures, ancien ? a : '', ancien ? b : '');
+  const mois = Math.floor(Number(ancien ? c : a));
   return verrou_(function () {
-    modifier_('Evenements', eventId, 'structure', texte_(structure, 80));
-    modifier_('Evenements', eventId, 'smail', texte_(smail, 120));
-    modifier_('Evenements', eventId, 'stel', texte_(stel, 30));
+    const champs = champsStructures_(sts);
+    Object.keys(champs).forEach(function (k) { modifier_('Evenements', eventId, k, champs[k]); });
     modifier_('Evenements', eventId, 'conservation', mois >= 1 && mois <= 120 ? String(mois) : '');
     return true;
   });
