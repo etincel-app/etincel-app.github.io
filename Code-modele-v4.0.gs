@@ -147,7 +147,7 @@ function infosEvenement(eventId) {
 /* ---------- Limites, liste d'attente ---------- */
 const QUOTAS_DEFAUT = { mystere: 50, lumiere: 50, collecte: 100 };
 // Adresse « /exec » du compteur (onglet « Quotas ») : vide = limites par défaut, inchangeables.
-const URL_QUOTAS = '';
+const URL_QUOTAS = 'https://script.google.com/macros/s/AKfycbw04UBcR4sZ98S5ODc_ecmTD-POJAoYZL81Z0BnV87sEKnpOP-VAPlQBLN-10TFTBZKow/exec';
 const DELAI_OFFRE_MS = 24 * 3600 * 1000;
 function hex_(octets) { return Array.prototype.map.call(octets, function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
 /** Repère de cette installation (12 signes) : à donner au fondateur pour obtenir un quota plus élevé. */
