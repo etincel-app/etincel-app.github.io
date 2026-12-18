@@ -1212,30 +1212,35 @@ function accesPerso(adresse, message, parent, contact) {
 /** Pour l'admin : le lien d'une personne, prêt à lui être renvoyé. */
 /** QR code à la largeur de l'écran, avec le prénom au-dessus, puis les icônes Partager et (si besoin) Télécharger PDF. */
 function qrGrand(parent, adresse, o) {
-  let entete = o.entete;
-  if (!entete) { entete = el('div', '', parent, {className: 'entete'}); if (o.nom) el('h3', o.nom, entete, {className: 'nomqr'}); }
-  const rangee = el('div', '', entete, {className: 'actions'});
-  const zonePartage = el('div', '', parent);
+  if (!o.entete && o.nom) el('h3', o.nom, el('div', '', parent, {className: 'entete'}), {className: 'nomqr'});
+  // Le QR code, avec « Télécharger » à sa droite à mi-hauteur ; dessous, le lien (court) et le rond Partager à sa droite.
+  const haut = el('div', '', parent, {style: 'display:flex;align-items:center;justify-content:space-between;gap:12px'});
   let qr;
-  if (o.petit) qr = qrBascule(parent, adresse);  // petit : un toucher l'agrandit
+  if (o.petit) qr = qrBascule(haut, adresse);  // petit : un toucher l'agrandit
   else {
-    qr = el('div', '', parent, {className: 'qr grand'});
+    qr = el('div', '', haut, {className: 'qr grand'});
     const zoom = TAILLES[lirePrefs().taille] || 1;
     const cote = Math.round(Math.max(180, Math.min(window.innerWidth - 56, 480)) / zoom);
     if (window.QRCode) new QRCode(qr, {text: adresse, width: cote, height: cote});
   }
+  if (o.pdf) {
+    const t = rond('telecharger', 'Télécharger PDF', haut, () => {
+      if (!o.petit) return o.pdf(qr);
+      const z = document.createElement('div');  // le PDF a besoin d'un QR code net, plus grand que celui affiché
+      new QRCode(z, {text: adresse, width: 600, height: 600});
+      o.pdf(z);
+    });
+    t.style.flex = 'none';
+  }
   if (o.note) el('p', o.note, parent, {className: 'discret'});
+  const rangee = el('div', '', parent, {style: 'display:flex;align-items:center;gap:8px;margin:10px 0 0'});
+  const noteLien = el('div', '', parent);
+  const zonePartage = el('div', '', parent);
+  copiable(adresse, rangee, noteLien);
   partager(adresse, o.message, zonePartage, o.contact, null, rangee);
-  if (o.pdf) rond('telecharger', 'Télécharger PDF', rangee, () => {
-    if (!o.petit) return o.pdf(qr);
-    const t = document.createElement('div');  // le PDF a besoin d'un QR code net, plus grand que celui affiché
-    new QRCode(t, {text: adresse, width: 600, height: 600});
-    o.pdf(t);
-  });
-  copiable(adresse, parent);
+  rangee.lastChild.style.flex = 'none';
   return qr;
 }
-/** QR code de taille moyenne : un toucher l'agrandit à la largeur de l'écran, un second le referme. */
 function qrBascule(parent, adresse) {
   const qr = el('div', '', parent, {className: 'qr', tabIndex: 0});
   qr.setAttribute('role', 'button');
