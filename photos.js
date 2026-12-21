@@ -284,7 +284,8 @@
     const carte = el('div', '', parent, {className: 'carte'});
     const ligne = el('div', '', carte, {style: 'display:flex;align-items:center;gap:10px'});
     const a = d.moi.ph;
-    const r = rondPh(ligne, {nom: d.moi.nom, etat: a ? 'flou' : 'initiale', alt: 'Ma photo'});
+    const boite = el('div', '', ligne, {style: 'position:relative;flex:none;line-height:0'});  // porte la petite corbeille, en bas à droite du rond
+    const r = rondPh(boite, {nom: d.moi.nom, etat: a ? 'flou' : 'initiale', alt: 'Ma photo'});
     r.classList.add('clic');
     const t = el('div', '', ligne, {style: 'flex:1;min-width:0'});
     const n = el('b', d.moi.nom + ' ', t); el('span', '(MOI)', n, {style: 'color:#000'});
@@ -294,6 +295,18 @@
     if (a) unique(cle, () => srv('maPhoto', [token])).then(x => { if (x) r.etat(x); }, () => {});
     const zone = el('div', '', carte, {hidden: true});
     const fermer = () => { zone.hidden = true; zone.textContent = ''; zone.className = ''; r.classList.remove('sel'); };
+    if (a) {  // corbeille sur la photo : la question tient sur une ligne, ✕ et ✓ en dessous
+      const corb = el('button', '', boite, {type: 'button', title: 'Supprimer ma photo'});
+      corb.setAttribute('aria-label', 'Supprimer ma photo');
+      corb.style.cssText = 'position:absolute;right:-4px;bottom:-4px;width:26px;height:26px;min-width:0;padding:0;margin:0;border-radius:50%;background:#fff;border:1.5px solid #e9b8b8;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:pointer';
+      corb.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+      const conf = el('div', '', carte, {className: 'deplie demande', hidden: true});
+      el('b', 'Supprimer ma photo ?', conf, {style: 'display:block;white-space:nowrap'});
+      const bc = el('div', '', conf, {className: 'actions', style: 'justify-content:flex-end;margin:8px 0 0'});
+      rond('croix', 'Annuler', bc, () => { conf.hidden = true; });
+      const oui = rond('coche', 'Confirmer', bc, () => { oui.disabled = true; appel('supprimerPhoto', [token], () => { delete mem[cle]; toast('Photo supprimée.'); profil(token); }); });
+      corb.onclick = e => { e.stopPropagation(); fermer(); conf.hidden = !conf.hidden; };
+    }
     const ouvrir = () => {
       if (!zone.hidden) return fermer();
       zone.hidden = false; zone.className = 'deplie'; r.classList.add('sel');

@@ -1,3 +1,8 @@
 {
- "photos": true
+ "photos": true,
+ "ajoutManuel": {
+  "collecte": true,
+  "lumiere": false,
+  "mystere": false
+ }
 }
