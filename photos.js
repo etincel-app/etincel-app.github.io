@@ -18,6 +18,8 @@
     '.ph-rond.flou svg{filter:blur(2.500px);opacity:.8}.ph-rond.gris{background:#d9d4cf;color:#8a8480}.ph-rond.logo{background-color:#fff}' +
     '.ph-rond.vide{background:var(--pale);color:var(--bt);border:1.500px dashed var(--bord2)}' +
     '.ph-rond.sel{outline:3px solid var(--bt);outline-offset:2px}' +
+    '.ph-rond.susp::before{content:"";position:absolute;inset:0;z-index:2;border-radius:inherit;pointer-events:none;background:linear-gradient(#fff,#fff) 36% 50%/9% 42% no-repeat,linear-gradient(#fff,#fff) 64% 50%/9% 42% no-repeat,rgba(40,30,25,.42)}' +
+    '.ph-rond.filigrane::after{content:"MASQUÉE";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:2;background:rgba(40,30,25,.5);color:#fff;font:800 .4em/1 sans-serif;letter-spacing:.02em;transform:rotate(-28deg);text-shadow:0 0 2px #000,0 0 5px rgba(0,0,0,.8);pointer-events:none}' +
     '.ph-oeil{position:absolute;right:-1px;bottom:-1px;width:40%;height:40%;border-radius:50%;background:#fff;color:#8a8480;display:flex;align-items:center;justify-content:center;border:1px solid var(--bord)}' +
     '.ph-cadre{position:relative;width:240px;height:240px;margin:8px auto;background:#222;border-radius:12px;overflow:hidden;touch-action:none;cursor:grab}' +
     '.ph-cadre img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none}' +
@@ -32,11 +34,42 @@
     const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
   }
   const srv = (f, a) => new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko)[f](...a));
+  /* ---------- Photos des autres gardées sur le téléphone ----------
+     Clé = personne + version de l'image : une photo changée ou supprimée a une autre version, l'ancienne n'est plus jamais demandée.
+     La photo n'est lue ici que si le serveur vient de dire qu'elle est visible pour moi (l'indicateur de version vient de lui).
+     Plafonnée (nombre, taille, 7 jours) pour ne pas encombrer le téléphone. */
+  const PHC = 'etincel_phc', PHC_N = 60, PHC_SIGNES = 900000, PHC_DUREE = 7 * 864e5;
+  let phc = null, phcMinuteur = 0;
+  function phcCharger() {
+    if (phc) return phc;
+    const l = lsLire(PHC), maintenant = Date.now();
+    phc = Array.isArray(l) ? l.filter(x => Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string' && maintenant - x[2] < PHC_DUREE) : [];
+    return phc;
+  }
+  function memLire(k) {
+    if (mem[k] !== undefined) return mem[k];
+    if (!/^[pa]:/.test(k)) return undefined;
+    const x = phcCharger().find(y => y[0] === k);
+    if (!x) return undefined;
+    mem[k] = x[1];
+    return x[1];
+  }
+  function memEcrire(k, d) {
+    mem[k] = d;
+    if (!/^[pa]:/.test(k) || !d || typeof d !== 'string') return;
+    const l = phcCharger();
+    if (l.some(y => y[0] === k)) return;
+    l.push([k, d, Date.now()]);
+    let total = l.reduce((t, y) => t + y[1].length, 0);
+    while (l.length > PHC_N || total > PHC_SIGNES) total -= l.shift()[1].length;
+    clearTimeout(phcMinuteur); phcMinuteur = setTimeout(() => lsEcrire(PHC, l), 800);
+  }
   /** Une demande à la fois par clé : plusieurs affichages de la même image ne la téléchargent qu'une fois. */
   function unique(cle, faire) {
-    if (mem[cle] !== undefined) return Promise.resolve(mem[cle]);
+    const deja = memLire(cle);
+    if (deja !== undefined) return Promise.resolve(deja);
     if (attente[cle]) return attente[cle];
-    return (attente[cle] = faire().then(d => { mem[cle] = d; delete attente[cle]; return d; }, e => { delete attente[cle]; throw e; }));
+    return (attente[cle] = faire().then(d => { memEcrire(cle, d); delete attente[cle]; return d; }, e => { delete attente[cle]; throw e; }));
   }
   const lsLire = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const lsEcrire = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* plein : sans importance */ } };
@@ -69,13 +102,13 @@
   /** Photos reçues en un seul lot (une demande pour toute la liste) : chaque rond en attente se remplit à l'arrivée. */
   const enAttente = {}, lotEnCours = {};
   function lot(fonction, args, versions, cle, ids) {
-    const manque = ids.filter(id => mem[cle(id)] === undefined && !lotEnCours[cle(id)]);
+    const manque = ids.filter(id => memLire(cle(id)) === undefined && !lotEnCours[cle(id)]);
     if (!manque.length) return;
     manque.forEach(id => { lotEnCours[cle(id)] = 1; });
     srv(fonction, args(manque)).then(m => {
       manque.forEach(id => {
         const k = cle(id); delete lotEnCours[k];
-        if (m && m[id]) { mem[k] = m[id]; (enAttente[k] || []).forEach(r => r.montrer(m[id])); delete enAttente[k]; }
+        if (m && m[id]) { memEcrire(k, m[id]); (enAttente[k] || []).forEach(r => r.montrer(m[id])); delete enAttente[k]; }
       });
     }, () => manque.forEach(id => { delete lotEnCours[cle(id)]; }));
   }
@@ -98,7 +131,7 @@
     let grand = false, charge = false;
     const taille = g => { const t = g ? 190 : 48; r.style.width = r.style.height = t + 'px'; };
     const montrer = d => { charge = true; r.etat(d); };
-    if (mem[cle]) montrer(mem[cle]); else { (enAttente[cle] = enAttente[cle] || []).push(r); r.montrer = montrer; }
+    if (memLire(cle)) montrer(mem[cle]); else { (enAttente[cle] = enAttente[cle] || []).push(r); r.montrer = montrer; }
     r.onclick = () => {
       if (!charge) {  // le lot n'est pas encore arrivé : on demande cette photo seule
         r.style.opacity = '.6';
@@ -286,7 +319,7 @@
     const a = d.moi.ph;
     const boite = el('div', '', ligne, {style: 'position:relative;flex:none;line-height:0'});  // porte la petite corbeille, en bas à droite du rond
     const r = rondPh(boite, {nom: d.moi.nom, etat: a ? 'flou' : 'initiale', alt: 'Ma photo'});
-    r.classList.add('clic');
+    r.classList.add('clic'); if (a && a.m) r.classList.add('filigrane');
     const t = el('div', '', ligne, {style: 'flex:1;min-width:0'});
     const n = el('b', d.moi.nom + ' ', t); el('span', '(MOI)', n, {style: 'color:#000'});
     el('div', a ? 'Ma photo de profil' : 'Ajouter ma photo de profil', t, {className: 'discret', style: 'font-size:13px'});
@@ -315,7 +348,7 @@
         supprimer: 'Supprimer ma photo', questionSupp: 'Supprimer ma photo ?',
         surSupprimer: () => appel('supprimerPhoto', [token], () => { delete mem[cle]; toast('Photo supprimée.'); profil(token); }),
         surEnregistrer: (img, v) => appel('enregistrerPhoto', [token, img, v], () => { delete mem[cle]; toast('Photo enregistrée.'); profil(token); }),
-        surVisib: v => appel('photoVisibilite', [token, v], () => { toast('Visibilité enregistrée.'); profil(token); })
+        surVisib: v => appel('photoVisibilite', [token, v], () => { toast('Visibilité enregistrée.'); profil(token, false, null, d2 => { if (d2.moi.ph) d2.moi.ph.v = v; }); })
       });
     };
     r.onclick = ouvrir; t.style.cursor = 'pointer'; t.onclick = ouvrir;
@@ -363,13 +396,14 @@
     const p = o.p;
     lotAdmin(o.ev);
     const r = rondPh(w, {nom: p.nom, etat: p.phm ? 'gris' : p.ph ? 'flou' : 'initiale', alt: p.phm ? 'Photo masquée' : p.nom, avant: nomP});
-    if (p.phm) { const oe = document.createElement('span'); oe.className = 'ph-oeil'; oe.innerHTML = iconeSvg(ICO.masquer, 12); r.appendChild(oe); }
+    if (p.suspendu) r.classList.add('susp');
+    if (p.phm) { r.classList.add('filigrane'); const oe = document.createElement('span'); oe.className = 'ph-oeil'; oe.innerHTML = iconeSvg(ICO.masquer, 12); r.appendChild(oe); }
     if (!p.ph) return;
     r.classList.add('clic');
     const cle = 'a:' + o.ev.id + ':' + p.id + ':' + p.ph;
     let charge = false;
     const montrer = d => { charge = true; r.etat(d); };
-    if (mem[cle]) montrer(mem[cle]); else { (enAttente[cle] = enAttente[cle] || []).push(r); r.montrer = montrer; }
+    if (memLire(cle)) montrer(mem[cle]); else { (enAttente[cle] = enAttente[cle] || []).push(r); r.montrer = montrer; }
     const zone = el('div', '', l, {hidden: true});
     const fermer = () => { zone.hidden = true; zone.textContent = ''; zone.className = ''; r.classList.remove('sel'); libererExclusif(fermer); };
     r.onclick = () => {
@@ -380,7 +414,7 @@
         if (zone.hidden) return;
         zone.textContent = '';
         const g = rondPh(zone, {nom: p.nom, etat: x || 'initiale', taille: 190, alt: 'Photo de ' + p.nom, avant: null});
-        g.style.margin = '4px auto'; zone.appendChild(g);
+        g.style.margin = '4px auto'; zone.appendChild(g); if (p.phm) g.classList.add('filigrane');
         el('div', p.phm ? 'Photo masquée : les autres participant·es ne reçoivent rien.' : 'Visible selon le choix de ' + p.nom + '.', zone, {className: 'discret', style: 'text-align:center'});
         const bas = el('div', '', zone, {className: 'actions'});
         rond('croix', 'Fermer', bas, fermer);
@@ -388,7 +422,7 @@
           const titre = (p.phm ? 'Rétablir la photo de ' : 'Masquer la photo de ') + p.nom;
           const bm = rond(p.phm ? 'voir' : 'masquer', titre, bas, () => demander(bas, titre + ' ?',
             p.phm ? p.nom + ' sera de nouveau visible selon son choix.' : 'Les autres participant·es ne la verront plus. ' + p.nom + ' la voit toujours, avec la mention « Masquée par l\'admin ». Une nouvelle photo lève le masquage.',
-            () => appel('adminMasquerPhoto', [P.admin, p.id, !p.phm], () => { toast(p.phm ? 'Photo rétablie.' : 'Photo masquée.'); admin(); })));
+            () => appel('adminMasquerPhoto', [P.admin, p.id, !p.phm], () => { toast(p.phm ? 'Photo rétablie.' : 'Photo masquée.'); (window.adminPersonnes || admin)(); })));
           bm.setAttribute('aria-label', titre);
         }
       }, () => { zone.textContent = 'Photo indisponible.'; });
@@ -422,10 +456,14 @@
     init();
     const c = el('div', '', parent, {className: 'carte'});
     el('div', 'Photos', c, {className: 'sous', style: 'margin-top:0'});
-    const choix = (lib, valeur, applique, aide) => {
+    const choix = (lib, valeur, applique, aide, code) => {
       el('div', lib, c, {style: 'margin-top:8px'});
       const g = el('div', '', c, {className: 'tailles', style: 'display:flex;gap:6px;margin:4px 0'});
-      [[true, 'Avec'], [false, 'Sans']].forEach(([v, t]) => { const b = bouton(t, g, () => { if (v !== valeur) applique(v); }, v === valeur ? 'ouvert' : ''); b.style.margin = '0'; b.style.fontSize = '13px'; });
+      const zv = el('div', '', c, {className: 'deplie', hidden: true});  // message si l'option n'est pas dans le profil
+      [[true, 'Avec'], [false, 'Sans']].forEach(([v, t]) => { const b = bouton(t, g, () => {
+        if (v && code && !optionOK(code)) { zv.hidden = !zv.hidden; if (!zv.hidden) messageOptions([code], zv); return; }
+        if (v !== valeur) applique(v);
+      }, v === valeur ? 'ouvert' : ''); b.style.margin = '0'; b.style.fontSize = '13px'; });
       if (aide && valeur) el('p', aide, c, {className: 'discret', style: 'font-size:13px;margin:2px 0'});
     };
     const coll = ev.mode === 'collecte';
@@ -434,21 +472,23 @@
     if (!coll) choix('Photos de profil des participant·es', ev.photos.part, v => {
       if (!v && nbPhotos) demander(c, 'Désactiver les photos de profil ?', 'Les ' + nbPhotos + ' photo(s) déjà reçue(s) seront effacées, sans retour possible.', () => enreg(false, ev.photos.logo));
       else enreg(v, ev.photos.logo);
-    });
-    choix(coll ? 'Logo de la structure' : 'Photo ou logo de l\'événement', ev.photos.logo, v => enreg(ev.photos.part, v), 'Touche le rond à côté du titre de l\'événement pour choisir l\'image.');
+    }, undefined, 'photos');
+    choix(coll ? 'Logo de la structure' : 'Photo ou logo de l\'événement', ev.photos.logo, v => enreg(ev.photos.part, v), 'Touche le rond à côté du titre de l\'événement pour choisir l\'image.', 'logo');
     if (!coll) el('p', 'Sans photos, aucune place n\'est réservée dans l\'affichage.', c, {className: 'discret', style: 'font-size:13px;margin:6px 0 0'});
   }
   function creation(f) {
     init();
     const c = el('div', '', f);
     el('div', 'Photos', c, {className: 'sous'});
-    const val = {part: true, logo: true};
+    const code = {part: 'photos', logo: 'logo'};
+    const val = {part: optionOK('photos'), logo: optionOK('logo')};
     const groupes = {};
     [['part', 'Photos de profil des participant·es'], ['logo', 'Photo ou logo de l\'événement']].forEach(([k, lib]) => {
       const gr = groupes[k] = el('div', '', c);
       el('div', lib, gr, {style: 'margin-top:6px'});
       const g = el('div', '', gr, {className: 'tailles', style: 'display:flex;gap:6px;margin:4px 0'});
-      const bs = [[true, 'Avec'], [false, 'Sans']].map(([v, t]) => { const b = bouton(t, g, () => { val[k] = v; bs.forEach(([bb, vv]) => bb.classList.toggle('ouvert', vv === v)); }, v === val[k] ? 'ouvert' : ''); b.style.margin = '0'; b.style.fontSize = '13px'; return [b, v]; });
+      const zv = el('div', '', gr, {className: 'deplie', hidden: true});
+      const bs = [[true, 'Avec'], [false, 'Sans']].map(([v, t]) => { const b = bouton(t, g, () => { if (v && !optionOK(code[k])) { zv.hidden = !zv.hidden; if (!zv.hidden) messageOptions([code[k]], zv); return; } val[k] = v; bs.forEach(([bb, vv]) => bb.classList.toggle('ouvert', vv === v)); }, v === val[k] ? 'ouvert' : ''); b.style.margin = '0'; b.style.fontSize = '13px'; return [b, v]; });
     });
     return {el: c, valeurs: () => [val.part, val.logo], collecte: oui => { groupes.part.hidden = oui; }};
   }

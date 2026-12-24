@@ -1,5 +1,6 @@
 {
  "photos": true,
+ "macaron": true,
  "ajoutManuel": {
   "collecte": true,
   "lumiere": false,
