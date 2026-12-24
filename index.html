@@ -1398,11 +1398,11 @@ async function pdfQR(ev, qr, invitation) {
       doc.text(dd, 105, yy + 3, {align: 'center'}); yy += 2 + dd.length * 5.6;
     }
     y = yy + 6;  // un peu d'air pour les équerres autour du QR
-    const tq = Math.min(88, 224 - y);  // le QR rétrécit si la description est longue : tout reste au-dessus du bandeau gris
+    const tq = Math.min(88, 222 - y);  // le QR rétrécit si la description est longue : tout reste au-dessus du bandeau gris
     doc.addImage(image, 'PNG', 105 - tq / 2, y, tq, tq);
     coinsQrPdf(doc, 105 - tq / 2, y, tq, CT);
     doc.setTextColor(CT[0], CT[1], CT[2]); doc.setFontSize(21); doc.setFont(undefined, 'bold');
-    doc.text((lst.length > 1 ? 'Laisse-leur' : 'Laisse-lui') + ' tes coordonnées', 105, y + tq + 12, {align: 'center'});
+    doc.text((lst.length > 1 ? 'Laisse-leur' : 'Laisse-lui') + ' tes coordonnées', 105, y + tq + 16, {align: 'center'});
     doc.setFont(undefined, 'normal');
   } else {
     const logo = await logoAffiche(true, 'rgb(' + CT.join(',') + ')');
@@ -1424,7 +1424,7 @@ async function pdfQR(ev, qr, invitation) {
     doc.addImage(image, 'PNG', 105 - tq / 2, y, tq, tq);
     coinsQrPdf(doc, 105 - tq / 2, y, tq, CT);
     doc.setFontSize(17);
-    doc.text(doc.splitTextToSize(invitation ? 'Scanne ce QR code pour demander à devenir co-admin' : 'Scanne ce QR code pour entrer dans l\'Étincel\' de ' + ev.nom, 170), 105, y + tq + 12, {align: 'center'});
+    doc.text(doc.splitTextToSize(invitation ? 'Scanne ce QR code pour demander à devenir co-admin' : 'Scanne ce QR code pour entrer dans l\'Étincel\'', 170), 105, y + tq + 12, {align: 'center'});
     doc.setFontSize(12);
     doc.text(invitation ? 'Chaque demande est à valider par l\'équipe d\'organisation.' : 'Ouverture des mises en lien du ' + jour(ev.debut) + ' au ' + jour(ev.fin), 105, y + tq + 28, {align: 'center'});
   }
@@ -1520,8 +1520,13 @@ function macaronSvg(o) {
   const titreCourt = String(o.titre || '').length > 52 ? String(o.titre).slice(0, 51).trim() + '…' : String(o.titre || '');  // au-delà, le titre sortirait de l'arc
   const taillTitre = Math.max(8, Math.min(22.5, 215 / (Math.max(1, titreCourt.length) * 0.48))).toFixed(1);  // 150 % de l'ancienne taille, réduite seulement si le titre est trop long pour l'arc
   s += '<text font-size="' + taillTitre + '" font-weight="700" fill="' + tx + '" text-anchor="middle" font-family="Caveat,cursive"><textPath xlink:href="#arc" startOffset="50%">' + x(titreCourt) + '</textPath></text>';
-  if (o.orga) s += '<text x="100" y="149" font-size="' + Math.max(6.5, Math.min(11, 11 * 24 / o.orga.length)).toFixed(1) + '" font-weight="800" text-anchor="middle" fill="' + tx + '" font-family="Nunito,sans-serif">' + x(o.orga) + '</text>';
-  (o.contacts || []).slice(0, 2).forEach((l, i) => { s += '<text x="100" y="' + (o.orga ? 161 + i * 10 : 152 + i * 10) + '" font-size="8.5" font-weight="800" text-anchor="middle" fill="' + tx + '" font-family="Nunito,sans-serif">' + x(l) + '</text>'; });
+  // nom(s) de structure : une ligne, ou deux (coupées avant le dernier « et ») quand c'est long
+  let lignesOrga = o.orga ? [o.orga] : [];
+  if (o.orga && o.orga.length > 26 && o.orga.indexOf(' et ') > 0) { const k = o.orga.lastIndexOf(' et '); lignesOrga = [o.orga.slice(0, k) + ' et', o.orga.slice(k + 4)]; }
+  const deux = lignesOrga.length === 2, plusLong = Math.max.apply(null, lignesOrga.map(l => l.length).concat([1]));
+  const tailleOrga = Math.max(6.5, Math.min(deux ? 9.5 : 11, (deux ? 9.5 : 11) * 26 / plusLong)).toFixed(1);
+  lignesOrga.forEach((l, i) => { s += '<text x="100" y="' + (deux ? 146 + i * 10 : 149) + '" font-size="' + tailleOrga + '" font-weight="800" text-anchor="middle" fill="' + tx + '" font-family="Nunito,sans-serif">' + x(l) + '</text>'; });
+  (o.contacts || []).slice(0, 2).forEach((l, i) => { s += '<text x="100" y="' + (deux ? 167 + i * 9 : o.orga ? 161 + i * 10 : 152 + i * 10) + '" font-size="' + (deux ? 8 : 8.5) + '" font-weight="800" text-anchor="middle" fill="' + tx + '" font-family="Nunito,sans-serif">' + x(l) + '</text>'; });
   if (o.exemple) {  // macaron d'exemple (option non achetée) : filigrane en travers, pour qu'une copie d'écran ne serve à rien
     s += '<g clip-path="url(#rond)">'; [[110, 32]].forEach(([y, fs], i) => { s += '<text x="100" y="' + y + '" transform="rotate(-30 100 100)" font-size="' + fs + '" font-weight="800" text-anchor="middle" font-family="Nunito,sans-serif" letter-spacing="3" fill="#fff" fill-opacity=".72" stroke="#000" stroke-opacity=".55" stroke-width="1.6" paint-order="stroke">EXEMPLE</text>'; }); s += '</g>';
   }
@@ -1541,7 +1546,7 @@ function panneauMacaron(parent, ev, adresse, verrou) {
   let couleur = couleursMacaron()[0][1];
   const date = ev.date ? ' · ' + jour(ev.date) : '';  // la date n'apparaît que s'il y en a une
   const donnees = () => verrou ? ({couleur, exemple: true, modules: modulesQR('EXEMPLE'), titre: 'Ton événement · 00/00/0000', orga: 'Structure (Prénom)', contacts: ['contact@exemple.fr', '06 00 00 00 00']}) : ({couleur, modules: modulesQR(adresse), titre: (ev.mode === 'collecte' ? ev.nom : ev.nom) + date,
-    orga: (ev.mode === 'collecte' && ev.structure) ? ev.structure + (NOM_PRINCIPAL ? ' (' + NOM_PRINCIPAL + ')' : '') : NOM_PRINCIPAL, contacts: [ev.smail, ev.stel].filter(Boolean)});
+    orga: (ev.mode === 'collecte' && (ev.structures || []).length) ? ev.structures.map(x => x.s && x.p ? x.s + ' (' + x.p + ')' : (x.s || x.p)).join(' et ') : NOM_PRINCIPAL, contacts: [ev.smail, ev.stel].filter(Boolean)});
   el('b', 'Couleur du macaron', zone);
   const rangee = el('div', '', zone, {className: 'pastilles'});
   const arc = el('div', '', zone, {className: 'arc', hidden: true}); const repere = el('i', '', arc);
@@ -1584,17 +1589,17 @@ function panneauMacaron(parent, ev, adresse, verrou) {
     await prepMotsMacaron();
     const d = donnees(), svg = macaronSvg(d), mm = diametre;
     const vers = (code, px, jpg) => new Promise(ok => {
-      const i = new Image(); i.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = px; cv.getContext('2d').drawImage(i, 0, 0, px, px); ok(jpg ? cv.toDataURL('image/jpeg', 0.92) : cv.toDataURL('image/png')); };
+      const i = new Image(); i.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = px; const cx = cv.getContext('2d'); if (jpg) { cx.fillStyle = '#fff'; cx.fillRect(0, 0, px, px); } cx.drawImage(i, 0, 0, px, px); ok(jpg ? cv.toDataURL('image/jpeg', 0.92) : cv.toDataURL('image/png')); };
       i.onerror = () => ok(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(code);
     });
     const dpi300 = longueur => Math.round(longueur / 25.4 * 300);  // fichier A4 à découper chez soi : 300 dpi suffisent, PDF léger
     const dpi600 = longueur => Math.round(longueur / 25.4 * 600);  // fichier imprimeur : 600 dpi, comme l'exige l'imprimeur
     const nom = 'Macaron Etincel ' + ev.nom.replace(/[^\p{L}\p{N} _-]/gu, '').trim();
     // 1. Fichier à découper chez soi : page A4, macaron centré au diamètre choisi
-    const png1 = await vers(svg, dpi300(mm));
+    const png1 = await vers(svg, dpi300(mm), true);  // JPEG sur fond blanc : le coin du carré est blanc comme la page, et le fichier reste léger
     if (!png1) return toast('Le macaron n\'a pas pu être fabriqué.', true);
     const doc = new jspdf.jsPDF({format: 'a4', compress: true});
-    doc.addImage(png1, 'PNG', (210 - mm) / 2, 20, mm, mm);
+    doc.addImage(png1, 'JPEG', (210 - mm) / 2, 20, mm, mm);
     doc.setFontSize(10); doc.setTextColor(110); doc.text('Macaron Ø ' + mm + ' mm : à imprimer à 100 % puis à découper.', 105, 30 + mm, {align: 'center'});
     doc.save(nom + ' A DECOUPER.pdf');
     // 2. Fichier imprimeur (Saxoprint) : carré de Ø + 4 mm (fond perdu 2 mm), couleur jusqu'au bord, contenu à 3 mm au moins de la découpe
