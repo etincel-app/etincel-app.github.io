@@ -1520,8 +1520,11 @@ function macaronSvg(o) {
   const titreCourt = String(o.titre || '').length > 52 ? String(o.titre).slice(0, 51).trim() + '…' : String(o.titre || '');  // au-delà, le titre sortirait de l'arc
   const taillTitre = Math.max(8, Math.min(22.5, 215 / (Math.max(1, titreCourt.length) * 0.48))).toFixed(1);  // 150 % de l'ancienne taille, réduite seulement si le titre est trop long pour l'arc
   s += '<text font-size="' + taillTitre + '" font-weight="700" fill="' + tx + '" text-anchor="middle" font-family="Caveat,cursive"><textPath xlink:href="#arc" startOffset="50%">' + x(titreCourt) + '</textPath></text>';
-  if (o.orga) s += '<text x="100" y="149" font-size="11" font-weight="800" text-anchor="middle" fill="' + tx + '" font-family="Nunito,sans-serif">' + x(o.orga) + '</text>';
+  if (o.orga) s += '<text x="100" y="149" font-size="' + Math.max(6.5, Math.min(11, 11 * 24 / o.orga.length)).toFixed(1) + '" font-weight="800" text-anchor="middle" fill="' + tx + '" font-family="Nunito,sans-serif">' + x(o.orga) + '</text>';
   (o.contacts || []).slice(0, 2).forEach((l, i) => { s += '<text x="100" y="' + (o.orga ? 161 + i * 10 : 152 + i * 10) + '" font-size="8.5" font-weight="800" text-anchor="middle" fill="' + tx + '" font-family="Nunito,sans-serif">' + x(l) + '</text>'; });
+  if (o.exemple) {  // macaron d'exemple (option non achetée) : filigrane en travers, pour qu'une copie d'écran ne serve à rien
+    s += '<g clip-path="url(#rond)">'; [[110, 32]].forEach(([y, fs], i) => { s += '<text x="100" y="' + y + '" transform="rotate(-30 100 100)" font-size="' + fs + '" font-weight="800" text-anchor="middle" font-family="Nunito,sans-serif" letter-spacing="3" fill="#fff" fill-opacity=".72" stroke="#000" stroke-opacity=".55" stroke-width="1.6" paint-order="stroke">EXEMPLE</text>'; }); s += '</g>';
+  }
   return s + '</svg>';
 }
 /** Matrice (vrai = noir) d'un QR code, lue dans la bibliothèque déjà chargée. */
@@ -1537,8 +1540,8 @@ function panneauMacaron(parent, ev, adresse, verrou) {
   const zone = el('div', '', parent, {className: 'deplie'});
   let couleur = couleursMacaron()[0][1];
   const date = ev.date ? ' · ' + jour(ev.date) : '';  // la date n'apparaît que s'il y en a une
-  const donnees = () => ({couleur, modules: modulesQR(adresse), titre: (ev.mode === 'collecte' ? ev.nom : ev.nom) + date,
-    orga: ev.mode === 'collecte' && ev.structure ? 'ORGA · ' + ev.structure : (NOM_PRINCIPAL ? 'ORGA · ' + NOM_PRINCIPAL : ''), contacts: [ev.smail, ev.stel].filter(Boolean)});
+  const donnees = () => verrou ? ({couleur, exemple: true, modules: modulesQR('EXEMPLE'), titre: 'Ton événement · 00/00/0000', orga: 'Structure (Prénom)', contacts: ['contact@exemple.fr', '06 00 00 00 00']}) : ({couleur, modules: modulesQR(adresse), titre: (ev.mode === 'collecte' ? ev.nom : ev.nom) + date,
+    orga: (ev.mode === 'collecte' && ev.structure) ? ev.structure + (NOM_PRINCIPAL ? ' (' + NOM_PRINCIPAL + ')' : '') : NOM_PRINCIPAL, contacts: [ev.smail, ev.stel].filter(Boolean)});
   el('b', 'Couleur du macaron', zone);
   const rangee = el('div', '', zone, {className: 'pastilles'});
   const arc = el('div', '', zone, {className: 'arc', hidden: true}); const repere = el('i', '', arc);
@@ -1580,8 +1583,8 @@ function panneauMacaron(parent, ev, adresse, verrou) {
     if (!window.jspdf) return toast('Le module PDF n\'a pas pu se charger.', true);
     await prepMotsMacaron();
     const d = donnees(), svg = macaronSvg(d), mm = diametre;
-    const vers = (code, px) => new Promise(ok => {
-      const i = new Image(); i.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = px; cv.getContext('2d').drawImage(i, 0, 0, px, px); ok(cv.toDataURL('image/png')); };
+    const vers = (code, px, jpg) => new Promise(ok => {
+      const i = new Image(); i.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = px; cv.getContext('2d').drawImage(i, 0, 0, px, px); ok(jpg ? cv.toDataURL('image/jpeg', 0.92) : cv.toDataURL('image/png')); };
       i.onerror = () => ok(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(code);
     });
     const dpi300 = longueur => Math.round(longueur / 25.4 * 300);  // fichier A4 à découper chez soi : 300 dpi suffisent, PDF léger
@@ -1590,7 +1593,7 @@ function panneauMacaron(parent, ev, adresse, verrou) {
     // 1. Fichier à découper chez soi : page A4, macaron centré au diamètre choisi
     const png1 = await vers(svg, dpi300(mm));
     if (!png1) return toast('Le macaron n\'a pas pu être fabriqué.', true);
-    const doc = new jspdf.jsPDF({format: 'a4'});
+    const doc = new jspdf.jsPDF({format: 'a4', compress: true});
     doc.addImage(png1, 'PNG', (210 - mm) / 2, 20, mm, mm);
     doc.setFontSize(10); doc.setTextColor(110); doc.text('Macaron Ø ' + mm + ' mm : à imprimer à 100 % puis à découper.', 105, 30 + mm, {align: 'center'});
     doc.save(nom + ' A DECOUPER.pdf');
@@ -1599,10 +1602,10 @@ function panneauMacaron(parent, ev, adresse, verrou) {
     const dedans = svg.replace('width="1200" height="1200"', 'x="' + o.toFixed(3) + '" y="' + o.toFixed(3) + '" width="' + W.toFixed(3) + '" height="' + W.toFixed(3) + '"');
     const px2 = dpi600(cote);
     const code2 = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ' + T.toFixed(3) + ' ' + T.toFixed(3) + '" width="' + px2 + '" height="' + px2 + '"><rect width="' + T.toFixed(3) + '" height="' + T.toFixed(3) + '" fill="' + d.couleur + '"/>' + dedans + '</svg>';
-    const png2 = await vers(code2, px2);
+    const png2 = await vers(code2, px2, true);
     if (!png2) return toast('Le fichier imprimeur n\'a pas pu être fabriqué.', true);
-    const doc2 = new jspdf.jsPDF({unit: 'mm', format: [cote, cote], orientation: 'portrait'});
-    doc2.addImage(png2, 'PNG', 0, 0, cote, cote);
+    const doc2 = new jspdf.jsPDF({unit: 'mm', format: [cote, cote], orientation: 'portrait', compress: true});
+    doc2.addImage(png2, 'JPEG', 0, 0, cote, cote);
     setTimeout(() => doc2.save(nom + ' IMPRIMEUR.pdf'), 600);  // un petit délai : le navigateur accepte ainsi deux téléchargements de suite
     toast('Deux fichiers téléchargés : « A DECOUPER » et « IMPRIMEUR » (Ø ' + mm + ' mm, format ' + cote + ' × ' + cote + ' mm).');
   });
