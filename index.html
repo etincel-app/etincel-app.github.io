@@ -28,6 +28,11 @@
   .carte.cours{border:2px solid #f0a070;background:#fffaf4}
   .carte.avenir{background:#eceae7;border-color:#d8d4cf}.carte.avenir h3{color:#7b746d}
   .carte.passe{background:#f6ead9;border-color:#e8d5bb}
+  .carte.archive{opacity:.55;filter:grayscale(1)}
+  .optdemo{display:inline-block;font-size:.7em;font-weight:800;letter-spacing:.05em;border-radius:9px;padding:1px 8px;margin:0 6px;background:#7c3aed;color:#fff;vertical-align:middle;align-self:center}
+  .jr{border-top:1px solid #e6dccb;padding:10px 0}
+  .jr .etq{display:inline-block;font-size:.8em;font-weight:700;border-radius:10px;padding:1px 9px;margin-left:6px;background:#fde7cf;color:#9a3412}
+  .jr .etq.ok{background:#e1f3e6;color:#166534}
   .et{width:46px;height:46px;flex:none;padding:0;margin:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#eceae7;border:1.5px solid #d8d4cf;box-shadow:none}
   .et svg{width:40px;height:40px;filter:grayscale(1) opacity(.55)}
   .et.on{background:#fffaf0;border-color:#ffcc20}.et.on svg,.et.rec svg{filter:none}
@@ -834,15 +839,17 @@ function rendreFormulaire(ev, eventId, cle, zone) {
       const deja = el('div', '', app, {className: 'carte'});
       const zone = el('div', '', deja, {hidden: true});
       el('button', 'J\'ai déjà participé', deja, {className: 'danger', style: 'width:100%;margin:0'}).onclick = () => { zone.hidden = !zone.hidden; };
-      el('div', 'Ton e-mail ou ton numéro de téléphone (celui de ton inscription)', zone, {style: 'margin-top:10px'});
+      el('div', ev.telperdu ? 'Ton e-mail ou ton numéro de téléphone (celui de ton inscription)' : 'Ton e-mail (celui de ton inscription)', zone, {style: 'margin-top:10px'});
       const m = el('input', '', zone, {type: 'text', autocomplete: 'off'});
       el('button', 'Retrouver mon lien', zone, {style: 'width:100%'}).onclick = () => {
         const parMail = m.value.indexOf('@') >= 0;
+        if (!parMail && !ev.telperdu) { toast('La recherche par téléphone n\'est pas activée pour cette Étincel\'. Utilise ton e-mail, ou demande ton lien à l\'équipe d\'organisation.', true); return; }
         appel(parMail ? 'retrouverLien' : 'retrouverLienTel', [m.value, eventId], () => toast(parMail
           ? 'Si cette adresse est connue, un e-mail t\'est envoyé : son lien t\'inscrit à cette Étincel\' et te montre toutes tes Étincel\'. Regarde aussi les indésirables. Un seul envoi par heure.'
           : 'Si ce numéro est connu, l\'équipe d\'organisation en est prévenue et te renvoie ton lien (par WhatsApp ou autrement). Trois demandes au plus par heure.'));
       };
     }
+    if (!zone) logoBas(app);
 }
 
 /** Interrupteur du fondateur (options.json, clé « ajoutManuel ») : l'ajout à la main est autorisé mode par mode ; par défaut collecte oui, mystère et lumière non. */
@@ -898,7 +905,7 @@ function ajoutPersonne(ev, parent) {
 
 /** Lien discret en bas des pages de fin : logo rond et accès à la page « En savoir plus ». */
 function logoBas(parent, droite) {
-  const a = el('a', '', parent, {className: 'logobas' + (droite ? ' droite' : ''), href: 'savoir-plus.html'});
+  const a = el('a', '', parent, {className: 'logobas' + (droite ? ' droite' : ''), href: 'https://www.etincel.app/', target: '_blank', rel: 'noopener'});
   if (window.matchMedia('(min-width:700px) and (hover:hover) and (pointer:fine)').matches) { a.target = '_blank'; a.rel = 'noopener'; }
   if (droite) el('span', 'En savoir plus sur l\'Étincel\'', a);
   el('img', '', a, {src: 'icone-ronde-192.png', alt: ''});
@@ -982,6 +989,7 @@ function formulaireCollecte(eventId, ev) {
   const plusieurs = (ev.structures || []).length > 1;
   const pc = el('p', 'Tes coordonnées sont reçues par ' + ev.structure + ', ' + (plusieurs ? 'qui sont responsables' : 'qui est responsable') + ' de leur usage. ' + (plusieurs ? 'Écris-leur' : 'Écris-lui') + ' pour les faire effacer.', app, {className: 'discret'});
   lignesStructures(ev).forEach(t => { pc.append(document.createElement('br')); pc.append(t); });
+  logoBas(app);
 }
 function merciCollecte(ev) {
   app.textContent = '';
@@ -1444,7 +1452,7 @@ async function pdfQR(ev, qr, invitation) {
   doc.text(doc.splitTextToSize('Scanne ce QR code : les guides pour participer, organiser ou installer ta propre Étincel\'.', 78), 57, 272);
   try {
     const zone = document.createElement('div');
-    new QRCode(zone, {text: new URL('savoir-plus.html', document.baseURI).href, width: 300, height: 300});
+    new QRCode(zone, {text: 'https://www.etincel.app/', width: 300, height: 300});
     doc.addImage(zone.querySelector('canvas').toDataURL('image/png'), 'PNG', 160, 255.5, 30, 30);
   } catch (e) { /* l'affiche reste utilisable sans ce petit code */ }
   doc.save((invitation ? 'QR co-admin ' : 'QR ') + (collecte ? ev.structure : ev.nom).replace(/[^\p{L}\p{N} _-]/gu, '') + '.pdf');
@@ -1663,6 +1671,7 @@ function qrGrand(parent, adresse, o) {
       const bm = bouton(optionOK('macaron') ? 'Macaron' : '🔒 Macaron', r2, () => {
         r2.remove(); panneauMacaron(ch, o.macaron, adresse, !optionOK('macaron'));
       }, 'pilule');
+      etiquetteDemo('macaron', bm);
     });
     t.style.flex = 'none';
   }
@@ -1811,7 +1820,15 @@ function messageOptions(codes, zone, general) {
   });
 }
 /** Si l'option n'est pas dans le profil, le bouton reste visible (cadenas) et son clic déroule le message au lieu d'agir. Renvoie vrai si verrouillé. */
+const PAYANTES = ['macaron', 'ajout', 'dupliquer', 'logo', 'bdd_mystere_lumiere'];
+/** Démo seulement : une mention « OPTION » en couleur à côté des fonctions payantes (toutes sont utilisables dans la démo). */
+function etiquetteDemo(code, b) {
+  if (!(REGL && REGL.demo) || PAYANTES.indexOf(code) < 0 || !b || !b.parentNode || b.dataset.optdemo) return;
+  b.dataset.optdemo = '1';
+  b.parentNode.insertBefore(el('span', 'OPTION', document.createElement('div'), {className: 'optdemo', title: 'Fonction payante, ouverte dans la démo'}), b.nextSibling);
+}
 function verrouOption(code, b, ancre) {
+  etiquetteDemo(code, b);
   if (optionOK(code)) return false;
   b.classList.add('verrou');
   const zone = el('div', '', document.createElement('div'), {className: 'deplie', hidden: true});
@@ -1861,7 +1878,7 @@ function texteEv(ev) {
   const att = nb && nb.attente ? ' (+' + nb.attente + ' en attente)' : '';
   const r = nb ? nb.restantes : null;
   const rest = r === null || r === undefined ? '' : ' · ' + (r === 0 ? 'complet' : r + (r > 1 ? ' places restantes' : ' place restante'));
-  return (ev.date ? jour(ev.date) : 'sans date') + ' · ' + ETATS[ev.etat] + ' · inscriptions : ' + n(nb && nb.inscrits) + att + (ev.max ? ' / ' + ev.max : '') + rest + demandes;
+  return (ev.date ? jour(ev.date) : 'sans date') + ' · ' + (ev.archive ? 'archivée' : ETATS[ev.etat]) + ' · inscriptions : ' + n(nb && nb.inscrits) + att + (ev.max ? ' / ' + ev.max : '') + rest + demandes;
 }
 function bouton(texte, parent, action, classe) {
   const b = el('button', texte, parent, {className: classe || ''});
@@ -1889,7 +1906,7 @@ function boutonInstaller(parent) {
 
 const THEMES = [['orange', 'Orange', '#c2410c'], ['turquoise', 'Bleu turquoise', '#0b7fa6'], ['violet', 'Violet', '#7e22ce'], ['safran', 'Jaune safran', '#E9B01A'], ['fuchsia', 'Fuchsia', '#D3237A'], ['amande', 'Vert amande', '#A8C47A']];
 let depliee = null;  // panneau ouvert dans la liste des événements : {id, t}
-const MAIL_FONDATEUR = 'admin.etincel@gmail.com';  // destinataire du « quota plus grand » (le @ à côté du repère)
+const MAIL_FONDATEUR = 'admin@etincel.app';  // destinataire du « quota plus grand » (le @ à côté du repère)
 let NOM_ADMIN = '', NOM_PRINCIPAL = '';  // prénom ou pseudo de la personne connectée (admin) ; de l'admin principal·e
 let ACCES = null;  // lien personnel de la page ouverte : { titre, adresse, message }
 const panneau = document.getElementById('panneau');
@@ -2073,11 +2090,13 @@ function liste(data) {
   const fNouveau = el('div', '', app, {hidden: true});
   data.signalements.forEach(s => signalement(data, s));
   if (!data.evenements.length) el('p', 'Aucun événement pour l\'instant.');
-  const rang = ev => ev.etat === 'attente' ? 1 : ev.etat === 'clos' ? 2 : 0;
-  const cle = ev => rang(ev) === 1 ? ev.debut : rang(ev) === 2 ? '' : (ev.fin || '9999');
+  const rang = ev => ev.archive ? 3 : ev.etat === 'attente' ? 1 : ev.etat === 'clos' ? 2 : 0;
+  const cle = ev => rang(ev) === 1 ? ev.debut : rang(ev) >= 2 ? '' : (ev.fin || '9999');
   const infos = [];
-  data.evenements.slice().sort((x, y) => rang(x) - rang(y) || (rang(x) === 2 ? String(y.fin).localeCompare(String(x.fin)) : String(cle(x)).localeCompare(String(cle(y))))).forEach(ev => {
-    const c = el('div', '', app, {className: 'carte ' + ['cours', 'avenir', 'passe'][rang(ev)]});
+  let enteteArchives = false;
+  data.evenements.slice().sort((x, y) => rang(x) - rang(y) || (rang(x) >= 2 ? String(y.fin).localeCompare(String(x.fin)) : String(cle(x)).localeCompare(String(cle(y))))).forEach(ev => {
+    if (rang(ev) === 3 && !enteteArchives) { enteteArchives = true; el('h3', 'Archives', app, {className: 'discret', style: 'margin:28px 0 8px'}); }
+    const c = el('div', '', app, {className: 'carte ' + ['cours', 'avenir', 'passe', 'passe archive'][rang(ev)]});
     const tete = el('div', '', c, {className: 'entete'});
     const ouvrir = () => { fermerPanneaux(); ouvertId = ev.id; vue = 'gerer'; persId = ''; admin(); };
     const titre = el('h3', ev.nom, tete, {className: 'cliquable', title: 'Gérer cet événement', style: 'flex:1;margin:0'});
@@ -2121,21 +2140,24 @@ function liste(data) {
     if (depliee && depliee.id === ev.id) { const t0 = depliee.t; remplir(t0); }
   });
   if (infos.length) google.script.run.withSuccessHandler(nb => { infos.forEach(x => { x.ev.nb = nb && nb[x.ev.id] || null; if (x.ev.nb) x.ev.monProfil = x.ev.nb.monProfil; x.maj(); }); }).withFailureHandler(() => {}).adminCompteurs(P.admin);
+  journalSignalements(app);
   boutonInstaller(app);
   if (data.version) {  // version du script, et mise à jour disponible (admin principal·e)
     const v = el('p', '', app, {className: 'discret', style: 'text-align:center;margin:34px 0 8px;line-height:1.7'});
     if (data.maj) {
       v.append('Version actuelle du script : '); el('b', 'v' + data.version, v); v.append(document.createElement('br'));
       v.append('Version disponible : '); el('b', 'v' + data.maj.version, v); v.append(' · ');
-      el('a', 'Mettre à jour', v, {href: 'installer.html#maj', target: '_blank', rel: 'noopener', style: 'font-weight:700'});
+      el('a', 'Mettre à jour', v, {href: 'https://www.etincel.app/installer.html#maj', target: '_blank', rel: 'noopener', style: 'font-weight:700'});
     } else {
       v.append('Version du script : '); el('b', 'v' + data.version, v);
       if (data.principal) v.append(' · à jour ✓');
     }
   }
   const sp = el('p', '', app, {className: 'discret', style: 'text-align:center;margin:0 0 8px;font-size:.85em'});
-  const lsp = el('a', 'En savoir plus sur l\'Étincel\'', sp, {href: 'savoir-plus.html', style: 'color:inherit'});
-  if (window.matchMedia('(min-width:700px) and (hover:hover) and (pointer:fine)').matches) { lsp.target = '_blank'; lsp.rel = 'noopener'; }
+  const lsp = el('a', 'En savoir plus sur l\'Étincel\'', sp, {href: 'https://www.etincel.app/organisateur.html', style: 'color:inherit'});
+  lsp.target = '_blank'; lsp.rel = 'noopener';
+  const sq = el('p', 'Une question : ', app, {className: 'discret', style: 'text-align:center;margin:0 0 8px;font-size:.85em'});
+  el('a', 'contact@etincel.app', sq, {href: 'mailto:contact@etincel.app', style: 'color:inherit'});
   if (!data.peutCreer) return;
   const f = el('div', '', fNouveau, {className: 'carte'});
   el('h3', 'Nouvel événement', f);
@@ -2320,7 +2342,7 @@ function fiche(data, ev) {
   if (ev.mode === 'collecte') return ficheCollecte(data, ev);
   flecheRetour(() => { ouvertId = ''; vue = ''; admin(); }, 'Retour à mes événements');
   enteteEvenement(ev, 'gerer');
-  el('p', 'État : ' + ETATS[ev.etat] + '. Contacts du ' + jour(ev.debut) + ' au ' + jour(ev.fin) + '.');
+  el('p', 'État : ' + (ev.archive ? 'archivée' : ETATS[ev.etat]) + '. Contacts du ' + jour(ev.debut) + ' au ' + jour(ev.fin) + '.');
   if (ev.etat !== 'clos') {
     const id = el('div', '', app, {className: 'carte'});
     el('div', 'Nom et date', id, {className: 'sous', style: 'margin-top:0'});
@@ -2407,6 +2429,7 @@ function fiche(data, ev) {
   if (window.PH && PH.on) PH.reglages(app, data, ev);
   if (!EN_PANNEAU) data.signalements.filter(s => s.eventId === ev.id).forEach(s => signalement(data, s));  // dans la liste, les signalements sont déjà affichés en haut
 
+  carteArchivage(ev);
   coAdmins(data, ev);
   if (ev.etat !== 'clos') carteInvitation(ev);
 
@@ -2414,6 +2437,52 @@ function fiche(data, ev) {
     const bSupp = bouton('Supprimer l\'événement', app, () => demander(bSupp, 'Supprimer ' + ev.nom + ' ?', 'Toutes ses données, contacts à recontacter compris, seront effacées. Si tu en as besoin, pense à les exporter avant.', () =>
         appel('adminSupprimerEvenement', [P.admin, ev.id], () => { ouvertId = ''; vue = ''; admin(); })), 'supprimer');
   }
+}
+
+/** Archivage à la main et « lien perdu par téléphone » (réglage par événement, désactivé par défaut). */
+function carteArchivage(ev) {
+  const naturel = ev.etat === 'clos' && !ev.archive;  // déjà terminée par ses dates : rien à archiver
+  if (naturel && ev.mode === 'collecte') return;
+  const c = el('div', '', app, {className: 'carte'});
+  el('h3', ev.mode === 'collecte' ? 'Archivage' : 'Archivage et lien perdu', c);
+  if (ev.mode !== 'collecte') {
+    const l = el('label', '', c, {className: 'coche'});
+    const x = el('input', '', l, {type: 'checkbox', checked: !!ev.telperdu});
+    l.append(' Permettre de retrouver son lien par téléphone');
+    el('p', 'Désactivé par défaut. Activé, une personne qui a perdu son lien peut le redemander avec son numéro : tu en es prévenu·e par e-mail et tu le lui renvoies toi-même (3 demandes par heure au plus par numéro).', c, {className: 'discret'});
+    x.onchange = () => appel('adminTelPerdu', [P.admin, ev.id, x.checked], () => { toast(x.checked ? 'Recherche par téléphone activée.' : 'Recherche par téléphone désactivée.'); admin(); });
+  }
+  if (naturel) return;
+  const b = bouton(ev.archive ? 'Réactiver cet événement' : 'Archiver cet événement', c, () => demander(b,
+    ev.archive ? 'Réactiver ' + ev.nom + ' ?' : 'Archiver ' + ev.nom + ' ?',
+    ev.archive ? 'Les inscriptions et le QR code refonctionnent selon les dates de l\'événement.' : 'Les inscriptions sont fermées, le QR code devient inactif et l\'événement n\'est plus compté parmi les événements ouverts. Rien n\'est effacé : tu peux le réactiver.',
+    () => appel('adminArchiver', [P.admin, ev.id, !ev.archive], () => { toast(ev.archive ? 'Événement réactivé.' : 'Événement archivé.'); ouvertId = ''; vue = ''; admin(); })));
+}
+
+/** Journal des signalements (admin) : tous, traités ou non, chargés à l'ouverture de la carte. */
+function journalSignalements(parent) {
+  const c = el('div', '', parent, {className: 'carte'});
+  const t = el('h3', 'Journal des signalements', c, {className: 'cliquable', style: 'margin:0'});
+  const z = el('div', '', c, {hidden: true});
+  let charge = false;
+  t.onclick = () => {
+    z.hidden = !z.hidden;
+    if (z.hidden || charge) return;
+    charge = true;
+    appel('adminJournal', [P.admin], L => {
+      z.textContent = '';
+      if (!L.length) { el('p', 'Aucun signalement pour l\'instant.', z, {className: 'discret'}); return; }
+      L.forEach(s => {
+        const r = el('div', '', z, {className: 'jr'});
+        const h = el('div', '', r);
+        el('b', jour(String(s.date).slice(0, 10)) + ' · ' + s.event, h);
+        el('span', s.classe ? 'Classé' : 'À traiter', h, {className: 'etq' + (s.classe ? ' ok' : '')});
+        el('div', s.par + ' → ' + s.vise, r, {className: 'discret'});
+        el('div', s.motif, r);
+        if (s.note) el('div', 'Note : ' + s.note, r, {className: 'discret'});
+      });
+    });
+  };
 }
 
 /** « Tout supprimer » : il faut écrire le mot SUPPRIMER (et le serveur le vérifie aussi). */
@@ -2548,6 +2617,7 @@ function ficheCollecte(data, ev) {
   el('h3', 'Limite de contacts', lq);
   repereQuota(lq, ev, 'Cette collecte peut recueillir jusqu\'à ' + ev.quota + ' contacts. ');
   if (window.PH && PH.on) PH.reglages(app, data, ev);
+  carteArchivage(ev);
   coAdmins(data, ev);
   carteInvitation(ev);
 
