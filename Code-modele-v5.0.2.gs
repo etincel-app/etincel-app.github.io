@@ -255,6 +255,11 @@ function exigerOption_(code) {
   const t = reglages_().tarifs.filter(function (x) { return x.code === code; })[0];
   throw new Error('Option non disponible' + (t ? ' : ' + t.titre : '') + '. Ouvre ton profil > Options pour la demander.');
 }
+/** Mode autorisé ? Collecte : option « collecte ». Mystère / Lumière : colonnes « Mode mystère » / « Mode lumière » des Options ; une colonne absente (ancien Sheet) compte comme « oui », seul un « non » explicite bloque. */
+function exigerMode_(mode) {
+  if (mode === 'collecte') return exigerOption_('collecte');
+  if (opt_(mode === 'lumiere' ? 'mode_lumiere' : 'mode_mystere') === false) throw new Error('Mode non disponible pour ton profil. Ouvre ton profil > Options pour le demander.');
+}
 /** Nombre d'événements ouverts en même temps : on n'en crée pas un de plus au-delà de la limite. */
 function exigerPlaceEvenement_() {
   const n = lire_('Evenements').filter(function (ev) { return etat_(ev) !== 'clos'; }).length, max = opt_('evenements');
@@ -1167,7 +1172,7 @@ function adminCreer(cle, nom, date, delai, jours, mention, mode, structure, smai
   const r = role_(cle);
   if (!r.principal && !r.creer) throw new Error('La création d\'événements est confiée à l\'admin principal·e.');
   const collecte = mode === 'collecte';
-  if (collecte) exigerOption_('collecte');
+  exigerMode_(collecte ? 'collecte' : mode === 'lumiere' ? 'lumiere' : 'mystere');
   if (photoPart) exigerOption_('photos');
   if (photoLogo) exigerOption_('logo');
   exigerPlaceEvenement_();
@@ -1275,7 +1280,7 @@ function adminMode(cle, eventId, mode) {
     const ev = evenement_(eventId);
     const nouveau = mode === 'lumiere' ? 'lumiere' : mode === 'collecte' ? 'collecte' : 'mystere';
     if (nouveau === mode_(ev)) return true;
-    if (nouveau === 'collecte') exigerOption_('collecte');
+    exigerMode_(nouveau);
     const inscrits = participantsDe_(eventId).filter(function (x) { return x.event === eventId; }).length;
     // Sans inscrit·e, personne n'a pu cliquer : on ne lit alors ni les choix ni les refus.
     const clics = inscrits > 0 && lire_('Choix').concat(lire_('Refus')).some(function (c) { return c.event === eventId; });

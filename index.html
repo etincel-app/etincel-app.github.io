@@ -1837,14 +1837,16 @@ function verrouOption(code, b, ancre) {
   b.onclick = e => { if (e && e.preventDefault) e.preventDefault(); zone.hidden = !zone.hidden; if (!zone.hidden) messageOptions([code], zone); };
   return true;
 }
-/** Liste déroulante des modes : « collecte » reste choisissable mais, hors profil, affiche le message et garde le mode précédent. */
+const CODE_MODE = {mystere: 'mode_mystere', lumiere: 'mode_lumiere', collecte: 'collecte'};
+/** Liste déroulante des modes : un mode absent du profil reste choisissable mais affiche le message et garde le mode précédent. */
 function verrouMode(sel) {
-  if (optionOK('collecte')) return;
+  if (Object.keys(CODE_MODE).every(m => optionOK(CODE_MODE[m]))) return;
   const zone = el('div', '', document.createElement('div'), {className: 'deplie', hidden: true});
   sel.parentNode.insertBefore(zone, sel.nextSibling);
   let avant = sel.value;
   sel.addEventListener('change', e => {
-    if (sel.value === 'collecte') { e.stopImmediatePropagation(); sel.value = avant; zone.hidden = false; messageOptions(['collecte'], zone); }
+    const cm = CODE_MODE[sel.value] || 'collecte';
+    if (!optionOK(cm)) { e.stopImmediatePropagation(); sel.value = avant; zone.hidden = false; messageOptions([cm], zone); }
     else { avant = sel.value; zone.hidden = true; }
   }, true);
 }
@@ -2166,8 +2168,10 @@ function liste(data) {
   el('div', 'Mode de l\'Étincel\'', f);
   const mode = el('select', '', f);
   Object.keys(MODES).forEach(m => el('option', MODES[m][0], mode, {value: m}));
+  const modeDepart = Object.keys(MODES).filter(m => optionOK(CODE_MODE[m]))[0];  // premier mode permis par le profil
+  if (modeDepart) mode.value = modeDepart;
   verrouMode(mode);
-  const defMode = el('p', MODES.mystere[1], f, {className: 'discret'});
+  const defMode = el('p', MODES[mode.value][1], f, {className: 'discret'});
   el('div', 'Date', f);
   const ligneDate = el('div', '', f, {style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap'});
   const date = el('input', '', ligneDate, {type: 'date', style: 'width:150px;flex:none;padding-right:8px'});
@@ -2195,6 +2199,7 @@ function liste(data) {
     if (phOpt) phOpt.collecte(c);
     if (!c) { sansDate.checked = false; date.disabled = false; }
   };
+  if (mode.value !== 'mystere') mode.onchange();
   bouton('Créer', f, () => {
     const coll2 = mode.value === 'collecte', sv = coll2 ? edStruct.valeurs() : {};
     if (sv.erreur) return toast(sv.erreur, true);
@@ -2356,8 +2361,8 @@ function fiche(data, ev) {
     let sel = null;
     if (ev.etat !== 'clos') {
       sel = el('select', '', id);
-      verrouMode(sel);
       (ev.inscrits || ev.participants.length ? MODES_CHOIX : Object.keys(MODES)).forEach(m => el('option', MODES[m][0], sel, {value: m, selected: m === (ev.mode || 'mystere')}));
+      verrouMode(sel);
       const df = el('p', MODES[ev.mode || 'mystere'][1], id, {className: 'discret', style: 'margin:4px 0'});
       sel.onchange = () => { df.textContent = MODES[sel.value][1]; };
     } else {
@@ -2611,6 +2616,7 @@ function ficheCollecte(data, ev) {
     el('div', 'Mode de l\'Étincel\'', mc, {className: 'sous', style: 'margin-top:0'});
     const sm2 = el('select', '', mc);
     Object.keys(MODES).forEach(m => el('option', MODES[m][0], sm2, {value: m, selected: m === 'collecte'}));
+    verrouMode(sm2);
     el('p', 'Possible tant que personne n\'a laissé ses coordonnées. Pour un autre mode, une date devra être choisie pour ouvrir les inscriptions.', mc, {className: 'discret', style: 'font-size:13px'});
     const bMode = bouton('Changer de mode', mc, () => sm2.value === 'collecte' ? toast('Rien n\'a changé.') : demander(bMode, 'Changer de mode ?', 'Mode choisi : ' + MODES[sm2.value][0] + '.', () => appel('adminMode', [P.admin, ev.id, sm2.value], admin)));
   }

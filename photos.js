@@ -262,9 +262,14 @@
   }
 
   /** Choix de l'image + recadrage + (visibilité) + corbeille, ✕ et ✓. Tout se déplie sur place. */
+  /** Démo seulement : mention « OPTION » à la fin du libellé du logo (fonction payante, ouverte dans la démo). */
+  function etiqLogo(code, parent) {
+    if (code === 'logo' && typeof REGL !== 'undefined' && REGL && REGL.demo) el('span', 'OPTION', parent, {className: 'optdemo', title: 'Fonction payante, ouverte dans la démo'});
+  }
   function editeur(z, o) {
     init();
-    el('b', o.titre, z);
+    const tt = el('b', o.titre, z);
+    if (/^Logo ou photo/.test(o.titre)) etiqLogo('logo', tt);
     const src = el('div', '', z, {className: 'ph-src'});
     let rec = null, vu = o.visib;
     const entree = capture => { const i = el('input', '', z, {type: 'file', accept: 'image/*', hidden: true}); if (capture) i.setAttribute('capture', 'user'); i.onchange = () => { if (i.files[0]) choisir(i.files[0]); i.remove(); }; return i; };
@@ -457,7 +462,8 @@
     const c = el('div', '', parent, {className: 'carte'});
     el('div', 'Photos', c, {className: 'sous', style: 'margin-top:0'});
     const choix = (lib, valeur, applique, aide, code) => {
-      el('div', lib, c, {style: 'margin-top:8px'});
+      const lb = el('div', lib, c, {style: 'margin-top:8px'});
+      etiqLogo(code, lb);
       const g = el('div', '', c, {className: 'tailles', style: 'display:flex;gap:6px;margin:4px 0'});
       const zv = el('div', '', c, {className: 'deplie', hidden: true});  // message si l'option n'est pas dans le profil
       [[true, 'Avec'], [false, 'Sans']].forEach(([v, t]) => { const b = bouton(t, g, () => {
@@ -485,7 +491,7 @@
     const groupes = {};
     [['part', 'Photos de profil des participant·es'], ['logo', 'Photo ou logo de l\'événement']].forEach(([k, lib]) => {
       const gr = groupes[k] = el('div', '', c);
-      el('div', lib, gr, {style: 'margin-top:6px'});
+      etiqLogo(code[k], el('div', lib, gr, {style: 'margin-top:6px'}));
       const g = el('div', '', gr, {className: 'tailles', style: 'display:flex;gap:6px;margin:4px 0'});
       const zv = el('div', '', gr, {className: 'deplie', hidden: true});
       const bs = [[true, 'Avec'], [false, 'Sans']].map(([v, t]) => { const b = bouton(t, g, () => { if (v && !optionOK(code[k])) { zv.hidden = !zv.hidden; if (!zv.hidden) messageOptions([code[k]], zv); return; } val[k] = v; bs.forEach(([bb, vv]) => bb.classList.toggle('ouvert', vv === v)); }, v === val[k] ? 'ouvert' : ''); b.style.margin = '0'; b.style.fontSize = '13px'; return [b, v]; });
