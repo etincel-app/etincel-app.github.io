@@ -1984,7 +1984,9 @@ function carteOptions(parent) {
         const possede = possedeTarif(t);
         const l = el('label', '', zone, {className: 'coche', style: 'display:block;margin:6px 0;opacity:' + (possede ? '1' : '.55')});
         const ligne = el('div', '', l, {style: 'display:flex;align-items:center;gap:8px'});
-        const x = el('input', '', ligne, {type: 'checkbox', checked: possede, disabled: possede});
+        const x = possede
+          ? el('span', '', ligne, {role: 'img', ariaLabel: 'Inclus dans ton profil', style: 'flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;background:#1B7A3E', innerHTML: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.500l5 5L20 6.500"/></svg>'})  // incluse : coche verte, jamais grisée
+          : el('input', '', ligne, {type: 'checkbox', style: 'flex:none;margin:0'});
         el('b', t.titre + (t.type === 'nombre' ? ' : ' + a : ''), ligne);
         const cr = possede ? {de: ''} : creditPour(t);
         if (!possede && t.prix) el('span', montantTxt(prixNet(t)) + ' €' + (t.periode && t.periode !== 'unique' ? ' ' + t.periode : ''), ligne, {style: 'margin-left:auto;white-space:nowrap;font-weight:600'});
