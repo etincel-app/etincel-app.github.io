@@ -1732,17 +1732,18 @@ function toast(texte, erreur) {
   clearTimeout(minuteur); minuteur = setTimeout(() => { t.hidden = true; }, Math.max(erreur ? 7000 : 3500, texte.length * 70));
 }
 /** Question de confirmation dépliée juste sous un bouton, avec croix et coche ; retoucher le bouton la referme. */
-function demander(apres, question, detail, faire) {
+function demander(apres, question, detail, faire, etiq) {
   const deja = apres.nextElementSibling;
   if (deja && deja.classList.contains('demande')) return deja.remove();
   const z = document.createElement('div'); z.className = 'deplie demande';
   apres.insertAdjacentElement('afterend', z);
-  confirmation(z, question, detail, () => z.remove(), faire);
+  confirmation(z, question, detail, () => z.remove(), faire, etiq);
 }
 /** Confirmation dans la ligne : une question, une croix pour renoncer, une coche pour valider. */
-function confirmation(zone, question, detail, fermer, faire) {
+function confirmation(zone, question, detail, fermer, faire, etiq) {
   const ligne = el('div', '', zone, {style: 'display:flex;align-items:center;justify-content:space-between;gap:8px'});
-  el('b', question, ligne, {style: 'min-width:0'});
+  const titre = el('b', question, ligne, {style: 'min-width:0'});
+  if (etiq && REGL && REGL.demo) el('span', 'OPTION', titre, {className: 'optdemo', title: 'Fonction payante, ouverte dans la démo'});  // démo : mention à la fin du titre
   const d = el('div', '', ligne, {className: 'actions', style: 'flex:none;margin:0'});  // ✕ et ✓ sur la ligne de la question
   rond('croix', 'Annuler', d, fermer);
   const oui = rond('coche', 'Confirmer', d, () => { oui.disabled = true; faire(); });
@@ -1823,7 +1824,7 @@ function messageOptions(codes, zone, general) {
 const PAYANTES = ['macaron', 'ajout', 'dupliquer', 'logo', 'bdd_mystere_lumiere'];
 /** Démo seulement : une mention « OPTION » en couleur à côté des fonctions payantes (toutes sont utilisables dans la démo). */
 function etiquetteDemo(code, b) {
-  if (!(REGL && REGL.demo) || PAYANTES.indexOf(code) < 0 || !b || !b.parentNode || b.dataset.optdemo) return;
+  if (!(REGL && REGL.demo) || PAYANTES.indexOf(code) < 0 || code === 'dupliquer' || !b || !b.parentNode || b.dataset.optdemo) return;
   b.dataset.optdemo = '1';
   b.parentNode.insertBefore(el('span', 'OPTION', document.createElement('div'), {className: 'optdemo', title: 'Fonction payante, ouverte dans la démo'}), b.nextSibling);
 }
@@ -2129,7 +2130,7 @@ function liste(data) {
     boutonsEv.gerer = rond('roue', 'Réglages de l\'événement', act, bascule('gerer'));
     if (data.peutCreer) {
       const bDup = rond('dupliquer', 'Dupliquer cet événement (sans les participant·es ni la date)', act, () => { fermerPanneaux();
-        demander(act, 'Dupliquer « ' + ev.nom + ' » ?', 'La copie garde les réglages, sans participant·es et sans date : les inscriptions s\'ouvrent quand tu choisis une date.', () => appel('adminDupliquer', [P.admin, ev.id], () => { toast('Étincel\' dupliquée.'); admin(); }));
+        demander(act, 'Dupliquer « ' + ev.nom + ' » ?', 'La copie garde les réglages, sans participant·es et sans date : les inscriptions s\'ouvrent quand tu choisis une date.', () => appel('adminDupliquer', [P.admin, ev.id], () => { toast('Étincel\' dupliquée.'); admin(); }), true);
       });
       verrouOption('dupliquer', bDup, act);
     }
