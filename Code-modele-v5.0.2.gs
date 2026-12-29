@@ -208,7 +208,7 @@ function repere_() {
 }
 /** Réglages de cette installation, lus auprès du compteur (onglets Options, Tarifs, Messages) : profil, valeur de chaque option, tarifs, messages.
     Mémorisés 1 heure ; si le compteur est injoignable, on garde les derniers réglages connus (sinon : tout permis sauf le macaron). */
-const REGLAGES_DEFAUT = { profil: 'Gratuit', options: { macaron: false, photos: true, bdd_collecte: true, bdd_mystere_lumiere: false, logo: true, collecte: true, ajout: true, champs: true, dupliquer: true, evenements: 999, coadmins: 99,
+const REGLAGES_DEFAUT = { profil: 'Gratuit', options: { macaron: false, photos: true, bdd_collecte: true, bdd_mystere_lumiere: false, logo: true, collecte: true, ajout: true, champs: true, dupliquer: true, mode_mystere: true, mode_lumiere: true, evenements: 999, coadmins: 99,
   places_mystere_lumiere: QUOTAS_DEFAUT.mystere, places_collecte: QUOTAS_DEFAUT.collecte }, tarifs: [], messages: [] };
 function reglages_() {
   if (QUOTAS_) return QUOTAS_;  // une seule fois par demande
@@ -240,6 +240,7 @@ function reglages_() {
     if (o.profil) r.profil = String(o.profil);
     if (Array.isArray(o.tarifs)) r.tarifs = o.tarifs;
     if (Array.isArray(o.messages)) r.messages = o.messages;
+    if (o.commande && typeof o.commande === 'object') r.commande = { paypal: o.commande.paypal === true };  // COMMANDE : interrupteur lu dans le Sheet de gestion
   } catch (e) { Logger.log('Réglages non lus : ' + e); }  // réglages par défaut
   return r;
 }
@@ -2299,7 +2300,7 @@ function adminPhotoOptions(cle, eventId, part, logo) {
 /** Pour le profil de l'admin : son repère, son profil, la valeur de chaque option, les tarifs et les messages (e-mail ou règlement) à afficher. */
 function reglagesPublics_() {
   const g = reglages_();
-  return { repere: repere_(), profil: g.profil, options: g.options, tarifs: g.tarifs, messages: g.messages, demo: demoActif_() };
+  return { repere: repere_(), profil: g.profil, options: g.options, tarifs: g.tarifs, messages: g.messages, commande: g.commande || {}, demo: demoActif_() };  // COMMANDE : interrupteur
 }
 /** À lancer à la main dans l'éditeur Apps Script : oublie les réglages gardés 1 h, la prochaine demande relit le Sheet de gestion. */
 function rafraichirReglages() {
@@ -2499,3 +2500,29 @@ function demoRenouveler() {
   t.setColumnWidth(1, 260); t.setColumnWidth(2, 700);
   Logger.log('Démo remise à zéro (' + cfg.mystere + ' / ' + cfg.lumiere + ' / ' + cfg.collecte + ' personnes).');
 }
+
+/* =====================================================================================================
+   COMMANDE PAR E-MAIL (PayPal), côté appli : bloc isolé. Le bouton « Commander » du profil appelle adminCommander ; la commande est
+   enregistrée et les e-mails partent depuis le Sheet de gestion (interrupteur : onglet Messages, ligne « Commande PayPal automatique »).
+   Pour retirer ce flux : supprime ce bloc et les lignes marquées « COMMANDE » dans ce fichier.
+   ===================================================================================================== */
+function adminCommander(cle, codes, email, consentement) {
+  principal_(cle);
+  const g = reglages_();
+  if (!(g.commande && g.commande.paypal)) throw new Error('La commande automatique n\'est pas disponible pour le moment.');
+  if (!URL_QUOTAS) throw new Error('Commande indisponible.');
+  if (consentement !== true) throw new Error('Coche la case pour que nous puissions t\'écrire.');
+  const liste = (Array.isArray(codes) ? codes : []).map(function (c) { return String(c); }).filter(function (c) { return /^[a-z0-9_]{1,40}$/.test(c); }).slice(0, 12).join(',');
+  const adresse = String(email || '').trim().slice(0, 120);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(adresse)) throw new Error('Cette adresse e-mail ne semble pas valide.');
+  if (!liste) throw new Error('Aucun choix reçu.');
+  let o = null;
+  try {
+    const rep = UrlFetchApp.fetch(URL_QUOTAS + '?commander=1&rep=' + repere_() + '&email=' + encodeURIComponent(adresse) + '&choix=' + encodeURIComponent(liste) + '&consent=1&src=appli', { muteHttpExceptions: true });
+    o = JSON.parse(rep.getContentText());
+  } catch (e) { o = null; }
+  if (!o) throw new Error('Le service de commande ne répond pas. Réessaie dans un instant.');
+  if (!o.ok) throw new Error(o.err || 'Commande impossible.');
+  return { montant: o.montant, choix: o.choix };
+}
+/* ===================================================================================================== FIN DU BLOC COMMANDE */

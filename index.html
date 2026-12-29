@@ -1802,10 +1802,37 @@ const prixNet = t => Math.max(0, (Number(t.prix) || 0) - creditPour(t).montant);
 const sommeOptions = codes => codes.reduce((n, c) => n + prixNet(tarifOption(c)), 0);
 const montantTxt = n => (Math.round(n * 100) / 100).toString().replace('.', ',');
 /** Message d'une option indisponible : le texte et les boutons (e-mail ou règlement) viennent de l'onglet « Messages » du Sheet de gestion. */
+/* ===== COMMANDE PAR E-MAIL (PayPal) : bloc isolé. Interrupteur : Sheet de gestion › Messages › ligne « Commande PayPal automatique » (Actif 1 ou 0),
+   transmis dans REGL.commande.paypal. Quand il est à 1, messageOptions affiche ce formulaire à la place des boutons de règlement / e-mail.
+   Pour retirer ce flux : supprime ce bloc et la ligne marquée COMMANDE dans messageOptions. ===== */
+function commandePayPal(codes, zone, total, titres) {
+  el('p', 'Ton choix : ' + titres + (total > 0 ? ' · ' + montantTxt(total) + ' €' : '') + '.', zone, {style: 'margin:4px 0 6px;font-weight:600'});
+  el('p', 'Tu reçois par e-mail le bouton pour régler. Ton identifiant (' + REGL.repere + ') est joint automatiquement ; ce que tu as déjà est déduit.', zone, {className: 'discret', style: 'font-size:14px;margin:0 0 8px'});
+  const champ = el('input', '', zone, {type: 'email', placeholder: 'Ton e-mail', autocomplete: 'email', maxLength: 120, style: 'width:100%;box-sizing:border-box;margin:0 0 8px'});
+  champ.setAttribute('aria-label', 'Ton e-mail');
+  const l = el('label', '', zone, {style: 'display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:0 0 10px;cursor:pointer'});
+  const accord = el('input', '', l, {type: 'checkbox', style: 'flex:none;width:20px;height:20px;margin:2px 0 0'});
+  el('span', 'J\'accepte que mon e-mail et mon identifiant servent à m\'envoyer le lien de paiement et à activer mon profil. Ils sont gardés 12 mois, puis supprimés.', l);
+  const etat = el('p', '', zone, {className: 'discret', style: 'min-height:18px;margin:0 0 6px;font-size:14px'});
+  etat.setAttribute('role', 'status');
+  const b = bouton('Commander', zone, () => {
+    const adresse = champ.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(adresse)) { etat.textContent = 'Cette adresse e-mail ne semble pas valide.'; champ.focus(); return; }
+    if (!accord.checked) { etat.textContent = 'Coche la case pour que nous puissions t\'écrire.'; return; }
+    etat.textContent = ''; b.disabled = true;
+    appel('adminCommander', [P.admin, codes, adresse, true], r => {
+      zone.textContent = '';
+      el('p', 'C\'est envoyé. Nous avons écrit à ' + adresse + ' : tu y trouveras le bouton pour régler ' + montantTxt(r.montant) + ' €. Regarde aussi dans les courriers indésirables.', zone, {style: 'margin:4px 0 8px;font-weight:600'});
+      el('p', 'Une fois ton paiement reçu, ton profil est activé à la main et tu es prévenu·e par e-mail. Le changement peut mettre jusqu\'à une heure à s\'afficher.', zone, {className: 'discret', style: 'font-size:14px;margin:0'});
+    }, () => { b.disabled = false; });
+  }, 'large');
+}
+/* ===== fin du bloc commande ===== */
 function messageOptions(codes, zone, general) {
   zone.textContent = '';
   const titres = codes.map(c => { const t = tarifOption(c), cr = creditPour(t); return (t.titre || c) + (cr.de ? ' (migration depuis ' + cr.de + ')' : ''); }).join(', ');
   const total = sommeOptions(codes);
+  if (REGL.commande && REGL.commande.paypal && REGL.repere && !REGL.demo) return commandePayPal(codes, zone, total, titres);  // COMMANDE
   const duGeneral = (REGL.messages || []).filter(m => m.option === 'general'), desOptions = (REGL.messages || []).filter(m => codes.indexOf(m.option) >= 0);
   const msgs = general ? (duGeneral.length ? duGeneral : desOptions) : (desOptions.length ? desOptions : duGeneral);
   const sub = t => String(t || '').replace(/\{(montant|total)\}/g, montantTxt(total)).replace(/\{options\}/g, titres);
