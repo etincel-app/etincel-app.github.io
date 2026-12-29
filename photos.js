@@ -280,7 +280,7 @@
     });
     const zoneRec = el('div', '', z);
     let filtreCourant = 'couleur';
-    const zFiltre = o.visib !== undefined ? el('div', '', z, {hidden: true, style: 'display:none;gap:6px;margin:6px 0;flex-wrap:wrap'}) : null;
+    const zFiltre = el('div', '', z, {hidden: true, style: 'display:none;gap:6px;margin:6px 0;flex-wrap:wrap'});  // mêmes filtres pour toutes les photos et tous les logos
     if (zFiltre) [['couleur', 'Couleur'], ['nb', 'Noir et blanc'], ['sepia', 'Sépia']].forEach(([k, lib]) => {
       const b = bouton(lib, zFiltre, () => { filtreCourant = k; [...zFiltre.children].forEach(c => c.classList.toggle('ouvert', c === b)); if (rec) rec.filtrer(k); }, k === 'couleur' ? 'ouvert' : '');
       b.style.margin = '0'; b.style.fontSize = '13px';
@@ -316,18 +316,18 @@
   }
 
   /* ---------- « Ma photo » (participant·e) ---------- */
-  function maPhoto(parent, d, token) {
+  function maPhoto(parent, d, token, dansCarte) {  // dansCarte : la photo est la première ligne de la carte « Mon profil »
     if (!d.photos || !d.photos.part || d.event.etat === 'clos') return;
     init();
-    const carte = el('div', '', parent, {className: 'carte'});
-    const ligne = el('div', '', carte, {style: 'display:flex;align-items:center;gap:10px'});
+    const carte = dansCarte ? parent : el('div', '', parent, {className: 'carte'});
+    const ligne = el('div', '', carte, {style: 'display:flex;align-items:center;gap:10px' + (dansCarte ? ';margin-bottom:12px' : '')});
     const a = d.moi.ph;
     const boite = el('div', '', ligne, {style: 'position:relative;flex:none;line-height:0'});  // porte la petite corbeille, en bas à droite du rond
     const r = rondPh(boite, {nom: d.moi.nom, etat: a ? 'flou' : 'initiale', alt: 'Ma photo'});
     r.classList.add('clic'); if (a && a.m) r.classList.add('filigrane');
     const t = el('div', '', ligne, {style: 'flex:1;min-width:0'});
-    const n = el('b', d.moi.nom + ' ', t); el('span', '(MOI)', n, {style: 'color:#000'});
-    el('div', a ? 'Ma photo de profil' : 'Ajouter ma photo de profil', t, {className: 'discret', style: 'font-size:13px'});
+    if (!dansCarte) { const n = el('b', d.moi.nom + ' ', t); el('span', '(MOI)', n, {style: 'color:#000'}); }
+    el('div', a ? (dansCarte ? 'Changer ma photo de profil' : 'Ma photo de profil') : 'Ajouter ma photo de profil', t, {className: dansCarte ? '' : 'discret', style: 'font-size:' + (dansCarte ? '15px;font-weight:600' : '13px')});
     if (a && a.m) el('div', 'Masquée par l\'admin', t, {className: 'discret', style: 'font-size:12px;font-style:italic'});
     const cle = 'm:' + token;
     if (a) unique(cle, () => srv('maPhoto', [token])).then(x => { if (x) r.etat(x); }, () => {});

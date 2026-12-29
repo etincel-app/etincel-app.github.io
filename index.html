@@ -60,6 +60,11 @@
   .ctitre{font-weight:700;color:var(--bt);margin:10px 0 4px}
   .pronoms.susp-txt{background:#fde7d3;color:#c2410c;font-weight:800}
 .pronoms{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:999px;background:var(--pale);color:var(--titre2);font-size:13px;font-weight:500}
+.pastille-saisie{border-radius:999px!important;background:var(--pale)!important;color:var(--titre2)!important;padding:8px 16px!important}
+.puce-pastille{flex:none;width:22px;height:22px;min-width:0;padding:0;margin:0;border-radius:50%;border:2px solid var(--bt);background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-shadow:none}
+.puce-pastille.on{background:var(--bt)}.puce-pastille.on::after{content:'';width:8px;height:8px;border-radius:50%;background:#fff}.puce-pastille:disabled{opacity:.3;cursor:default}
+.puce-sig{display:inline-block;width:11px;height:11px;border-radius:50%;background:#f97316;flex:none}
+.carte.alerte .entete{flex-wrap:wrap}.carte.alerte .entete h3{flex:1 1 150px}
   .qr{margin:10px 0}
   .nomqr{margin:4px 0 2px;font-size:20px;color:var(--titre)}
   .rond{width:var(--rond,40px);height:var(--rond,40px);min-width:var(--rond,40px);flex:0 0 var(--rond,40px);padding:0;margin:4px 8px 4px 0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
@@ -383,6 +388,11 @@ function champsLibres(champs, parent, valeurs) {
       el('span', ' ' + c.t, l, {className: 'ctitre', style: 'margin:0'});
       return () => x.checked ? '1' : '';
     }
+    if (c.p) {  // pastille : une seule ligne, courte ; la réponse s'affichera seule, à côté du nom
+      el('div', c.t, parent, {className: 'ctitre'});
+      const pi = el('input', '', parent, {type: 'text', maxLength: 40, value: valeurs[i] || '', className: 'pastille-saisie'});
+      return () => pi.value.replace(/\s+/g, ' ').trim().slice(0, 40);
+    }
     el('div', c.t, parent, {className: 'ctitre'});
     const t = el('textarea', '', parent, {rows: 3, maxLength: 200, value: valeurs[i] || ''});
     const n = el('div', '', parent, {className: 'discret', style: 'text-align:right;font-size:12.5px;margin-top:-4px'});
@@ -392,21 +402,34 @@ function champsLibres(champs, parent, valeurs) {
   });
   return () => lecteurs.map(f => f());
 }
-/** Les réponses d'une personne, prêtes à afficher : [titre, texte] (case cochée : texte vide). */
-function reponsesLignes(champs, reps) {
+/** Réponses en pastille (ligne « Texte » avec la puce) : la réponse seule, sans le titre, à côté du nom. */
+function pastillesReponses(champs, reps) {
   const r = [];
-  (champs || []).forEach((c, i) => {
-    const v = (reps || [])[i];
-    if (c.k === 'case' && v === '1') r.push([c.t, '']);
-    else if (c.k === 'texte' && v) r.push([c.t, v]);
-  });
+  (champs || []).forEach((c, i) => { const v = (reps || [])[i]; if (c.p && c.k === 'texte' && v) r.push(v); });
   return r;
 }
+/** Les autres réponses, sous le nom. Un titre seul (« J'aime… ») en gras, suivi des cases cochées en texte normal. */
 function afficherReponses(champs, reps, parent) {
-  reponsesLignes(champs, reps).forEach(([t, v]) => {
-    const l = el('div', '', parent, {className: 'discret', style: 'white-space:pre-line;font-size:14px'});
-    el('b', t + (v ? ' : ' : ''), l, {style: 'color:var(--bt)'}); if (v) l.append(v);
+  let titre = null, cochees = [];
+  const ligne = () => el('div', '', parent, {className: 'discret', style: 'white-space:pre-line;font-size:14px'});
+  const vider = () => {
+    if (titre !== null && cochees.length) { const l = ligne(); el('b', titre + ' ', l, {style: 'color:var(--bt)'}); l.append(cochees.join(', ')); }
+    titre = null; cochees = [];
+  };
+  (champs || []).forEach((c, i) => {
+    const v = (reps || [])[i];
+    if (c.p && c.k === 'texte') return;  // en pastille : affichée près du nom
+    if (!c.k) { vider(); titre = c.t; return; }
+    if (c.k === 'case') {
+      if (v !== '1') return;
+      if (titre !== null) cochees.push(c.t);
+      else { const l = ligne(); el('b', c.t, l, {style: 'color:var(--bt)'}); }
+      return;
+    }
+    vider();
+    if (v) { const l = ligne(); el('b', c.t + ' : ', l, {style: 'color:var(--bt)'}); l.append(v); }
   });
+  vider();
 }
 const annonceFaite = {};
 const COULEURS_MESSAGE = {theme: 'var(--bt)', orange: '#c2410c', turquoise: '#0b7fa6', violet: '#7e22ce', rouge: '#b91c1c'};
@@ -780,8 +803,7 @@ function rendreFormulaire(ev, eventId, cle, zone) {
     const form = el('div', '', app, {className: 'carte'});
     const champs = {};
     const reserve = {mail: {valeur: false}, tel: {valeur: false}, msg: {valeur: false}};
-    [['nom', 'Prénom ou pseudo (celui que tu utilises)', 'text'], ['pronoms', 'Pronoms (facultatif) : iel, elle, il…', 'text'], ['mail', 'E-mail (facultatif)', 'email'], ['tel', 'Téléphone (facultatif)', 'tel']]
-      .filter(c => !(c[0] === 'pronoms' && (ev.champs || []).length))
+    [['nom', 'Prénom ou pseudo (celui que tu utilises)', 'text'], ['mail', 'E-mail (facultatif)', 'email'], ['tel', 'Téléphone (facultatif)', 'tel']]
       .forEach(([k, titre, type]) => {
         if (reserve[k]) {
           const texte = titreChamp(form, titre);
@@ -812,7 +834,7 @@ function rendreFormulaire(ev, eventId, cle, zone) {
     if (enregistre) el('button', 'Oublier le profil enregistré', form, {className: 'danger'}).onclick = () => { memoire('profil_local', ''); formulaire(eventId, cle, zone); };
     el('br', '', form);
     const majeur = coche('J\'ai 18 ans ou plus.');
-    const accord = coche((ev.champs || []).length ? 'J\'accepte que mon prénom ou pseudo et mes réponses apparaissent aux participant·es.' : 'J\'accepte que mon prénom ou pseudo et mes pronoms apparaissent aux participant·es.');
+    const accord = coche((ev.champs || []).length ? 'J\'accepte que mon prénom ou pseudo et mes réponses apparaissent aux participant·es.' : 'J\'accepte que mon prénom ou pseudo apparaisse aux participant·es.');
     const suite = ev.mention === 'suite'
       ? coche('(Facultatif) J\'accepte que mon e-mail ou mon téléphone serve aussi, après l\'Étincel\', à me prévenir d\'événements ultérieurs.') : null;
     el('p', 'Tes coordonnées servent uniquement pendant la durée de l\'Étincel\' et ne sont partagées qu\'avec les personnes que tu choisis. L\'admin principal·e peut les voir pour les corriger ou les supprimer à ta demande. Ton profil reste enregistré sur ce téléphone pour les prochaines inscriptions.', form, {className: 'discret', style: 'font-style:italic;font-size:13px'});
@@ -870,8 +892,7 @@ function ajoutPersonne(ev, parent) {
     formu.textContent = '';
     el('div', 'Ajouter une personne', formu, {className: 'sous', style: 'margin-top:0'});
     const champs = {};
-    [['nom', 'Prénom ou pseudo', 'text'], ['pronoms', 'Pronoms (facultatif)', 'text'], ['mail', 'E-mail (facultatif)', 'email'], ['tel', 'Téléphone (facultatif)', 'tel']]
-      .filter(c => !(c[0] === 'pronoms' && (coll || (ev.champs || []).length)))
+    [['nom', 'Prénom ou pseudo', 'text'], ['mail', 'E-mail (facultatif)', 'email'], ['tel', 'Téléphone (facultatif)', 'tel']]
       .forEach(([k, titre, type]) => { el('div', titre, formu); champs[k] = el('input', '', formu, {type}); });
     el('div', 'Messagerie (facultatif)', formu);
     champs.appli = el('select', '', formu);
@@ -1123,6 +1144,8 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
     } else if (d.moi.statut) blocAttente(d, token);
     else if (!d.autres.length) el('p', 'Aucune autre inscription pour l\'instant.', app);
     if (!zone || avecMoi) {
+    if (d.event.mode !== 'collecte' && d.event.etat !== 'clos') carteMonProfil(d, token);
+    else {
     if (window.PH && PH.on) PH.maPhoto(app, d, token);
     if (d.event.mode !== 'collecte' && Object.keys(NOMS).some(k => d.moi[k])) {  // contacts réservés aux admins, modifiables à tout moment
       const cr = el('div', '', app, {className: 'carte'});
@@ -1136,6 +1159,7 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
         el('div', d.moi[k], ligne, {className: 'discret', style: 'flex:1;min-width:0'});
         cadenas(ligne, etats[k], texte, () => appel('reserverContacts', [token, Object.keys(etats).filter(x => etats[x].valeur)], () => profil(token, false, null, d2 => { d2.moi.reserve = Object.keys(etats).filter(x => etats[x].valeur).join(' '); })));
       });
+    }
     }
     }
     if ((!zone || avecMoi) && (d.event.champs || []).length && d.event.mode !== 'collecte' && !d.moi.statut) {
@@ -1154,6 +1178,7 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
       const titre = el('h3', a.nom, teteP, {style: 'flex:1;margin:0'});
       if (a.invite) el('span', '', titre, {className: 'puce', title: 'Invitation'});
       if (a.pronoms) el('span', a.pronoms, titre, {className: 'pronoms'});
+      pastillesReponses(d.event.champs, a.reponses).forEach(x => el('span', x, titre, {className: 'pronoms'}));
       afficherReponses(d.event.champs, a.reponses, c);
       const mesC = Object.keys(NOMS).filter(k => d.moi[k] && !d.moi.reserve.includes(k));
       const choisi = Object.values(a.jePartage || {}).some(Boolean), reciproque = Object.keys(a.partage || {}).length > 0;
@@ -1201,8 +1226,11 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
         const motif = el('textarea', '', zoneSig, {rows: 4, maxLength: 500});
         const rs = el('div', '', zoneSig, {className: 'actions', style: 'justify-content:flex-end'});
         rond('croix', 'Annuler', rs, () => { zoneSig.textContent = ''; bSig.hidden = false; });
-        rond('coche', 'Envoyer le signalement', rs, () =>
-          appel('signaler', [token, a.ref, motif.value], () => { toast('Signalement envoyé aux admins.'); profil(token, false, null, () => {}); }));
+        const envoi = rond('coche', 'Envoyer le signalement', rs, () => {
+          if (envoi.disabled) return;  // un seul envoi, même en cas de double clic
+          envoi.disabled = true;
+          appel('signaler', [token, a.ref, motif.value], () => { toast('Signalement envoyé aux admins.'); profil(token, false, null, () => {}); }, () => { envoi.disabled = false; });
+        });
       };
     });
     if (!zone || zone.dataset.complet === '1') {
@@ -1705,17 +1733,17 @@ function qrBascule(parent, adresse) {
 let PANNEAU_OUVERT = null;  // une seule fiche dépliée à la fois : en ouvrir une referme l'autre
 function exclusif(fermer) { if (PANNEAU_OUVERT && PANNEAU_OUVERT !== fermer) PANNEAU_OUVERT(); PANNEAU_OUVERT = fermer; }
 function libererExclusif(fermer) { if (PANNEAU_OUVERT === fermer) PANNEAU_OUVERT = null; }
-function panneauxLigne(ligne, act, defs, suivi) {
+function panneauxLigne(ligne, act, defs, suivi, imbrique) {  // imbrique : la ligne est dans une fiche déjà dépliée, qu'ouvrir un panneau ne doit pas refermer
   const zone = el('div', '', ligne);
   let ouvert = '';
   const boutons = {};
   const fermer = () => { ouvert = ''; zone.textContent = ''; zone.className = ''; Object.keys(boutons).forEach(k => boutons[k].classList.remove('ouvert')); if (suivi) suivi(''); if (PANNEAU_OUVERT === fermer) PANNEAU_OUVERT = null; };
   const ouvrir = cle => {
     const deja = ouvert === cle;
-    if (PANNEAU_OUVERT && PANNEAU_OUVERT !== fermer) PANNEAU_OUVERT();
+    if (!imbrique && PANNEAU_OUVERT && PANNEAU_OUVERT !== fermer) PANNEAU_OUVERT();
     fermer();
     if (deja) return;
-    ouvert = cle; boutons[cle].classList.add('ouvert'); zone.className = 'deplie'; exclusif(fermer);
+    ouvert = cle; boutons[cle].classList.add('ouvert'); zone.className = 'deplie'; if (!imbrique) exclusif(fermer);
     if (suivi) suivi(cle);
     // Un contenu neuf à chaque ouverture : une réponse tardive d'une ouverture précédente ne s'ajoute pas au contenu courant.
     defs.filter(d => d.cle === cle)[0].remplir(el('div', '', zone), fermer);
@@ -2120,7 +2148,7 @@ function liste(data) {
   if (data.principal && !data.nom) champNom(app, 'Ton prénom ou pseudo', admin);
   const bNouveau = data.peutCreer ? bouton('+ Nouvel événement', app, () => { fNouveau.hidden = !fNouveau.hidden; voyant(bNouveau, {firstChild: !fNouveau.hidden}); }) : null;
   const fNouveau = el('div', '', app, {hidden: true});
-  data.signalements.forEach(s => signalement(data, s));
+  ligneSignalements(data);
   if (!data.evenements.length) el('p', 'Aucun événement pour l\'instant.');
   const rang = ev => ev.archive ? 3 : ev.etat === 'attente' ? 1 : ev.etat === 'clos' ? 2 : 0;
   const cle = ev => rang(ev) === 1 ? ev.debut : rang(ev) >= 2 ? '' : (ev.fin || '9999');
@@ -2236,12 +2264,12 @@ function liste(data) {
   });
 }
 
-function signalement(data, s, parent) {
+function signalement(data, s, parent, dansPersonne) {
   const c = el('div', '', parent || app, {className: 'carte alerte'});
   let affNote;
   const haut = el('div', '', c, {className: 'entete'});
   const titre = el('h3', 'Signalement : ', haut);
-  if (!parent && s.inscrit && s.viseId) {  // le nom mène à la page de la personne (réglages dépliés) ; dans sa propre page, pas de lien
+  if (!dansPersonne && s.inscrit && s.viseId) {  // le nom mène à la page de la personne (réglages dépliés) ; dans sa propre page, pas de lien
     const lien = el('a', s.vise, titre, {href: '#', style: 'color:inherit;text-decoration:underline'});
     lien.onclick = ev => { ev.preventDefault(); fermerPanneaux(); ouvertId = s.eventId; vue = 'participants'; persId = s.viseId; persVue = 'gerer'; admin(); };
   } else titre.appendChild(document.createTextNode(s.vise));
@@ -2259,14 +2287,81 @@ function signalement(data, s, parent) {
     rond('croix', 'Annuler', d, fermer);
     rond('coche', 'Enregistrer la note', d, () => appel('adminNoter', [P.admin, s.id, note.value], () => { s.note = note.value; affNote.textContent = note.value ? 'Note : ' + note.value : ''; toast('Note enregistrée.'); fermer(); }));
   }}];
-  if (s.inscrit && s.viseId) defs.unshift({cle: 'contact', icone: 'contact', titre: 'Contacter ' + s.vise, remplir: z => boutonsContact(z, {id: s.eventId}, {id: s.viseId})});  // téléphone, SMS, WhatsApp, e-mail de l'appareil (seul·e l'admin principal·e voit les coordonnées)
-  if (s.parInscrit && s.parId) defs.splice(s.inscrit && s.viseId ? 1 : 0, 0, {cle: 'contactPar', icone: 'contact', titre: 'Contacter ' + s.par + ' (qui a signalé)', remplir: z => boutonsContact(z, {id: s.eventId}, {id: s.parId})});
-  if (s.inscrit) defs.push({cle: 'exclure', icone: 'exclure', titre: 'Exclure ' + s.vise, remplir: (z, fermer) =>
-    confirmation(z, 'Exclure ' + s.vise + ' ?', 'Ses coordonnées ne permettront plus de rejoindre un événement.', fermer, () => appel('adminRetirer', [P.admin, s.viseId, true], admin))});
   defs.push({cle: 'classer', icone: 'classer', titre: 'Classer ce signalement', remplir: (z, fermer) =>
     confirmation(z, 'Classer ce signalement ?', 'Il reste dans le Sheet.', fermer, () => appel('adminClasser', [P.admin, s.id], admin))});
-  panneauxLigne(c, act, defs);
+  panneauxLigne(c, act, defs, null, !!dansPersonne);
   affNote = el('div', s.note ? 'Note : ' + s.note : '', c, {className: 'discret'});
+}
+
+/** Aller à la fiche d'une personne, dans la liste des participant·es de son événement. */
+function ouvrirPersonne(eventId, personId) { fermerPanneaux(); ouvertId = eventId; vue = 'participants'; persId = personId; persVue = 'gerer'; admin(); }
+const drapeauOrange = () => svgIcone(ICONES.drapeau).replace('<svg ', '<svg width="16" height="16" style="vertical-align:-3px;margin-right:6px" ');
+/** Une ligne sobre au-dessus des événements : « 2 signalements ». Elle mène à la fiche de chaque personne signalée, où se trouve la carte. */
+function ligneSignalements(data) {
+  const n = data.signalements.length;
+  if (!n) return;
+  const l = el('div', '', app, {style: 'margin:8px 0'});
+  const a = el('a', '', l, {href: '#', style: 'color:#c2410c;font-weight:700;text-decoration:underline'});
+  a.innerHTML = drapeauOrange() + (n > 1 ? n + ' signalements' : '1 signalement');
+  const z = el('div', '', l, {hidden: true, style: 'margin:4px 0 0 22px'});
+  const direct = data.signalements.filter(s => s.inscrit && s.viseId);
+  a.onclick = e => {
+    e.preventDefault();
+    if (n === 1 && direct.length === 1) return ouvrirPersonne(direct[0].eventId, direct[0].viseId);
+    z.hidden = !z.hidden;
+    if (z.hidden || z.firstChild) return;
+    data.signalements.forEach(s => {
+      if (s.inscrit && s.viseId) {
+        const x = el('a', s.vise, el('div', '', z), {href: '#', style: 'color:inherit;text-decoration:underline'});
+        x.onclick = ev => { ev.preventDefault(); ouvrirPersonne(s.eventId, s.viseId); };
+        el('span', ' · ' + s.event, x.parentNode, {className: 'discret'});
+      } else signalement(data, s, z);  // personne qui n'est plus inscrite : pas de fiche, la carte reste ici
+    });
+  };
+}
+/** En haut de la liste des participant·es : « Signalement » mène à la personne signalée (ou à la liste, s'il y en a plusieurs). */
+function ligneSignalementsListe(data, ev, parent) {
+  const vises = [], vus = {};
+  data.signalements.filter(s => s.eventId === ev.id && s.inscrit && s.viseId).forEach(s => { if (!vus[s.viseId]) { vus[s.viseId] = 1; vises.push({id: s.viseId, nom: s.vise}); } });
+  if (!vises.length) return;
+  const l = el('div', '', parent, {style: 'margin:6px 0 10px'});
+  const a = el('a', '', l, {href: '#', style: 'color:#c2410c;font-weight:700;text-decoration:underline'});
+  a.innerHTML = drapeauOrange() + 'Signalement';
+  const noms = el('div', '', l, {hidden: true, style: 'margin:4px 0 0 22px'});
+  vises.forEach(v => { const x = el('a', v.nom, el('div', '', noms), {href: '#', style: 'color:inherit;text-decoration:underline'}); x.onclick = e => { e.preventDefault(); ouvrirPersonne(ev.id, v.id); }; });
+  a.onclick = e => { e.preventDefault(); if (vises.length === 1) ouvrirPersonne(ev.id, vises[0].id); else noms.hidden = !noms.hidden; };
+}
+
+/** Participant·e : une seule carte « Mon profil » : photo, prénom ou pseudo, coordonnées (avec cadenas). Tout se modifie à tout moment. */
+function carteMonProfil(d, token) {
+  const cr = el('div', '', app, {className: 'carte'});
+  el('h3', 'Mon profil', cr, {style: 'margin:0 0 8px'});
+  if (window.PH && PH.on) PH.maPhoto(cr, d, token, true);
+  const champs = {}, reserve = {};
+  ['mail', 'tel', 'msg'].forEach(k => { reserve[k] = {valeur: d.moi.reserve.includes(k)}; });
+  el('div', 'Prénom ou pseudo', cr);
+  champs.nom = el('input', '', cr, {type: 'text', maxLength: 60, value: d.moi.nomBrut !== undefined ? d.moi.nomBrut : d.moi.nom});
+  if (d.moi.pronoms) { el('div', 'Pronoms', cr); champs.pronoms = el('input', '', cr, {type: 'text', maxLength: 30, value: d.moi.pronoms}); }
+  [['mail', 'E-mail', 'email'], ['tel', 'Téléphone', 'tel']].forEach(([k, titre, type]) => {
+    const texte = titreChamp(cr, titre);
+    const ligne = el('div', '', cr, {className: 'lc'});
+    champs[k] = el('input', '', ligne, {type, value: d.moi[k] || ''});
+    cadenas(ligne, reserve[k], texte);
+  });
+  const texteMsg = titreChamp(cr, 'Messagerie');
+  champs.appli = el('select', '', cr);
+  ['', 'Snapchat', 'Signal', 'Telegram', 'Discord', 'Autre'].forEach(m => el('option', m || 'Choisir…', champs.appli, {value: m}));
+  champs.appli.value = d.moi.appli || '';
+  const lm = el('div', '', cr, {className: 'lc'});
+  champs.msg = el('input', '', lm, {type: 'text', value: d.moi.msg || '', placeholder: 'Identifiant ou pseudo'});
+  cadenas(lm, reserve.msg, texteMsg);
+  el('div', 'Cadenas fermé : ce contact est réservé aux admins, jamais proposé aux participant·es. Si tu changes une coordonnée, tes partages de celle-ci sont retirés : tu choisis à nouveau.', cr, {className: 'discret', style: 'margin:0 0 10px;font-size:13.5px'});
+  const b = bouton('Enregistrer mon profil', cr, () => {
+    const f = {reserve: Object.keys(reserve).filter(k => reserve[k].valeur)};
+    Object.keys(champs).forEach(k => { f[k] = champs[k].value; });
+    b.disabled = true;
+    appel('modifierMonProfil', [token, f], () => { toast('Profil enregistré.'); profil(token); }, () => { b.disabled = false; });
+  });
 }
 
 /** Titre de l'événement sur toute la largeur de la zone crème ; dessous, à droite, les icônes des deux autres pages. */
@@ -2334,8 +2429,10 @@ function pageParticipants(data, ev) {
   const g = el('div', '', app, {className: 'carte'});
   const entete = el('div', '', g, {className: 'entete'});
   el('h3', 'Participant.es', entete);
+  ligneSignalementsListe(data, ev, g);
   if (ev.date && ev.etat !== 'clos' && ajoutAutorise(ev.mode)) ajoutPersonne(ev, g);
   if (!ev.participants.length) el('p', 'Personne n\'est encore inscrit·e.', g, {className: 'discret'});
+  const aSig = new Set(data.signalements.filter(s => s.eventId === ev.id && s.viseId).map(s => s.viseId));
   trierNoms(ev.participants).forEach(p => {
     const l = el('div', '', g, {className: 'ligne'});
     const haut = el('div', '', l, {className: 'entete'});
@@ -2343,6 +2440,8 @@ function pageParticipants(data, ev) {
     const nomP = el('b', p.nom, gauche, {className: 'cliquable', title: 'Gérer ' + p.nom});
     if (window.PH && PH.on && ev.photos && ev.photos.part) PH.rondAdmin(gauche, nomP, l, {ev, p, moi: p.id === ev.monProfil});
     if (p.pronoms) el('span', p.pronoms, gauche, {className: 'pronoms'});  // le pronom à côté du nom
+    pastillesReponses(ev.champs, p.reponses).forEach(x => el('span', x, gauche, {className: 'pronoms'}));
+    if (aSig.has(p.id)) el('span', '', gauche, {className: 'puce-sig', title: 'Signalement à traiter'});
     const act = el('div', '', haut, {className: 'actions'});
     const bas = el('div', '', l, {className: 'discret'});
     if (p.statut) el('span', {attente: 'liste d\'attente ', offre: 'place proposée ', expire: 'délai dépassé '}[p.statut], bas, {className: 'pronoms'});
@@ -2438,20 +2537,23 @@ function fiche(data, ev) {
     const ch = el('div', '', app, {className: 'carte'});
     el('h3', 'Lignes libres', ch);
     if (!optionOK('champs')) { const zl = el('div', '', ch, {className: 'deplie'}); messageOptions(['champs'], zl); }
-    el('p', 'Un titre seul s\'affiche en couleur et en gras. Coche « Texte » pour une zone de réponse (200 signes, 3 lignes), ou « Case » pour une case à cocher. Une seule des deux par ligne. Exemple : Pronom, Âge, Commune, Passion…', ch, {className: 'discret', style: 'font-size:13px'});
+    el('p', 'Un titre seul s\'affiche en couleur et en gras. Coche « Texte » pour une zone de réponse (200 signes, 3 lignes), ou « Case » pour une case à cocher. Une seule des deux par ligne. La puce à gauche (lignes « Texte ») affiche la réponse seule, sans le titre, dans une pastille de couleur à côté du nom (40 signes). Exemple : Pronoms, Âge, Commune, Passion…', ch, {className: 'discret', style: 'font-size:13px'});
     const lignesC = el('div', '', ch);
-    const liste = (ev.champs || []).map(c => ({t: c.t, k: c.k}));
+    const liste = (ev.champs || []).map(c => ({t: c.t, k: c.k, p: c.p ? 1 : 0}));
     const dessiner = () => {
       lignesC.textContent = '';
       if (!liste.length || liste[liste.length - 1].t) liste.push({t: '', k: ''});
       liste.forEach((c, i) => {
         const r = el('div', '', lignesC, {style: 'display:flex;align-items:center;gap:6px;margin:6px 0;opacity:' + (c.t ? '1' : '.5')});
+        const pu = el('button', '', r, {type: 'button', className: 'puce-pastille' + (c.p && c.k === 'texte' ? ' on' : ''), disabled: c.k !== 'texte', title: 'Pastille : affiche la réponse seule, sans le titre, à côté du nom (ligne « Texte » seulement)'});
+        pu.setAttribute('aria-label', 'Afficher la réponse en pastille');
+        pu.onclick = () => { c.p = c.p ? 0 : 1; dessiner(); };
         const ti = el('input', '', r, {value: c.t, maxLength: 80, placeholder: 'Titre de la ligne', style: 'flex:1;margin:0'});
         const fait = k => {
           const l = el('label', '', r, {className: 'coche', style: 'margin:0;white-space:nowrap'});
           const x = el('input', '', l, {type: 'checkbox', checked: c.k === k});
           l.append(k === 'texte' ? ' Texte' : ' Case');
-          x.onchange = () => { c.k = x.checked ? k : ''; dessiner(); };
+          x.onchange = () => { c.k = x.checked ? k : ''; if (c.k !== 'texte') c.p = 0; dessiner(); };
         };
         fait('texte'); fait('case');
         ti.oninput = () => { const avant = !!c.t; c.t = ti.value; r.style.opacity = c.t ? '1' : '.5'; if (!avant && c.t && i === liste.length - 1) dessiner(); };
@@ -2462,7 +2564,6 @@ function fiche(data, ev) {
     bouton('Enregistrer les lignes', ch, () => appel('adminChamps', [P.admin, ev.id, liste.filter(c => c.t.trim())], () => { toast('Enregistré.'); admin(); }));
   }
   if (window.PH && PH.on) PH.reglages(app, data, ev);
-  if (!EN_PANNEAU) data.signalements.filter(s => s.eventId === ev.id).forEach(s => signalement(data, s));  // dans la liste, les signalements sont déjà affichés en haut
 
   carteArchivage(ev);
   coAdmins(data, ev);
@@ -2704,7 +2805,7 @@ function boutonsContact(z, ev, p) {
 /** Réglages d'une personne, dépliés sous sa ligne : actions, puis données. */
 function contenuGererPers(z, data, ev, p, coll, fermer) {
   if (p.suspendu) el('p', 'Suspendu·e pour cette Étincel\' : iel reste inscrit·e mais ne peut plus partager, et personne ne peut partager avec iel.', z, {style: 'font-weight:600;margin-top:0'});
-  data.signalements.filter(s => s.viseId === p.id).forEach(s => signalement(data, s, z));
+  data.signalements.filter(s => s.viseId === p.id).forEach(s => signalement(data, s, z, true));
   if (!coll) {
     const a = el('div', '', z, {style: 'display:flex;flex-wrap:nowrap;align-items:center;gap:6px'});
     const zoneContact = el('div', '', z);
@@ -2794,7 +2895,7 @@ function carteInvitation(ev) {
 /** Corriger les données d'une personne inscrite, ou retirer un accord à sa demande. */
 function modifierPersonne(p, d, zone, coll, fermer) {
   const champs = {};
-  [['nom', 'Prénom ou pseudo', 'text'], ['pronoms', 'Pronoms', 'text'], ['mail', 'E-mail', 'email'], ['tel', 'Téléphone', 'tel']].filter(c => !(coll && c[0] === 'pronoms'))
+  [['nom', 'Prénom ou pseudo', 'text'], ['pronoms', 'Pronoms', 'text'], ['mail', 'E-mail', 'email'], ['tel', 'Téléphone', 'tel']].filter(c => !(c[0] === 'pronoms' && (coll || !d.pronoms)))
     .forEach(([k, titre, type]) => { el('div', titre, zone); champs[k] = el('input', '', zone, {type, value: d[k]}); });
   el('div', 'Messagerie', zone);
   champs.appli = el('select', '', zone);
