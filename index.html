@@ -47,12 +47,7 @@
   .barre-match{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 4px}
   .barre-match .et{width:38px;height:38px;cursor:pointer}.barre-match .et svg{width:32px;height:32px}
   .et.mini{width:38px;height:38px;margin:0 0 0 6px}.et.mini svg{width:32px;height:32px}
-  .section-r{padding:0}
-  .section-r .tete-s{display:flex;align-items:center;gap:8px;padding:8px 14px;min-height:48px;cursor:pointer}
-  .section-r .tete-s h3{margin:0;flex:1}
-  .section-r .tete-s .chev{color:var(--bt);font-size:16px}
-  .section-r .actions-s{gap:6px}.section-r .actions-s .rond{margin:0}
-  .section-r .corps-s{padding:0 14px 14px}
+  .act-p{float:right;display:inline-flex;align-items:center;gap:6px;margin-top:-4px}.act-p .rond{margin:0;--rond:34px}
   .sous-bloc{border-top:1px solid var(--bord);margin-top:14px;padding-top:10px}
   .corps-s>.sous-bloc:first-child{border-top:0;margin-top:0;padding-top:0}
   .ligne.flash{background:#fff3c4;transition:background .4s}
@@ -1200,7 +1195,14 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
     if ((!zone || avecMoi) && (d.event.champs || []).length && d.event.mode !== 'collecte' && !d.moi.statut) {
       const cr = carteRepliable('Mes réponses', token + 'rep');
       const lire = champsLibres(d.event.champs, cr, d.moi.reponses);
-      if (d.event.champs.some(c => c.k)) bouton('Enregistrer mes réponses', cr, () => { const rep = lire(); appel('enregistrerReponses', [token, rep], () => { toast('Réponses enregistrées.'); profil(token, false, null, d2 => { d2.moi.reponses = rep; }); }); });
+      if (d.event.champs.some(c => c.k)) {
+        const depart = JSON.stringify(lire());
+        enregistrable(cr, token + 'rep', {
+          modifie: () => JSON.stringify(lire()) !== depart,
+          recharger: () => profil(token),
+          sauver: echec => { const rep = lire(); appel('enregistrerReponses', [token, rep], () => { toast('Réponses enregistrées.'); profil(token, false, null, d2 => { d2.moi.reponses = rep; }); }, echec); }
+        });
+      }
     }
     versListe = el('div', '', app);
     const groupe = d.autres.length ? el('div', '', app, {className: 'carte'}) : null;
@@ -2392,6 +2394,29 @@ function carteRepliable(titre, cle) {
   el('h3', titre, el('summary', '', cr));
   return cr;
 }
+/** « Mon profil » et « Mes réponses » : un seul déplié à la fois ; ✗ annule, ✓ (ou fermer, ou ouvrir l'autre) enregistre. */
+let PARTS = {};
+function enregistrable(cr, cle, api) {
+  const sm = cr.querySelector('summary');
+  const act = el('span', '', sm, {className: 'act-p'});
+  const s = PARTS[cle] = {cr, cle, api, act};
+  act.style.display = cr.open ? 'inline-flex' : 'none';
+  const fermer = x => { x.cr.open = false; x.act.style.display = 'none'; REPLIEES[x.cle] = false; };
+  const basculer = () => {
+    const o = Object.values(PARTS).filter(x => x !== s && x.cr.isConnected && x.cr.open)[0];
+    if (s.cr.open) {
+      if (!api.modifie()) return fermer(s);
+      REPLIEES[cle] = false; return api.sauver(() => { REPLIEES[cle] = true; });
+    }
+    const ouvrir = () => { s.cr.open = true; act.style.display = 'inline-flex'; REPLIEES[cle] = true; setTimeout(() => s.cr.scrollIntoView({block: 'start', behavior: 'smooth'}), 30); };
+    if (o && o.api.modifie()) { REPLIEES[o.cle] = false; REPLIEES[cle] = true; return o.api.sauver(() => { REPLIEES[o.cle] = true; REPLIEES[cle] = false; }); }
+    if (o) fermer(o);
+    ouvrir();
+  };
+  rond('croix', 'Annuler les modifications et fermer', act, e => { e.preventDefault(); e.stopPropagation(); REPLIEES[cle] = false; if (api.modifie()) api.recharger(); else fermer(s); });
+  rond('coche', 'Enregistrer et fermer', act, e => { e.preventDefault(); e.stopPropagation(); basculer(); });
+  sm.addEventListener('click', e => { if (e.target.closest('.rond')) return; e.preventDefault(); basculer(); });
+}
 function carteMonProfil(d, token) {
   const cr = carteRepliable('Mon profil', token + 'profil');
   if (window.PH && PH.on) PH.maPhoto(cr, d, token, true);
@@ -2414,11 +2439,16 @@ function carteMonProfil(d, token) {
   champs.msg = el('input', '', lm, {type: 'text', value: d.moi.msg || '', placeholder: 'Identifiant ou pseudo'});
   cadenas(lm, reserve.msg, texteMsg);
   el('div', 'Cadenas fermé : ce contact est réservé aux admins, jamais proposé aux participant·es. Si tu changes une coordonnée, tes partages de celle-ci sont retirés : tu choisis à nouveau.', cr, {className: 'discret', style: 'margin:0 0 10px;font-size:13.5px'});
-  const b = bouton('Enregistrer mon profil', cr, () => {
+  const valeurs = () => {
     const f = {reserve: Object.keys(reserve).filter(k => reserve[k].valeur)};
     Object.keys(champs).forEach(k => { f[k] = champs[k].value; });
-    b.disabled = true;
-    appel('modifierMonProfil', [token, f], () => { toast('Profil enregistré.'); profil(token); }, () => { b.disabled = false; });
+    return f;
+  };
+  const depart = JSON.stringify(valeurs());
+  enregistrable(cr, token + 'profil', {
+    modifie: () => JSON.stringify(valeurs()) !== depart,
+    recharger: () => profil(token),
+    sauver: echec => appel('modifierMonProfil', [token, valeurs()], () => { toast('Profil enregistré.'); profil(token); }, echec)
   });
 }
 
@@ -2552,11 +2582,11 @@ function dans(zone, fn) {
   }
 }
 function fermerSection(s) {
-  s.corps.hidden = true; s.act.style.display = 'none'; s.chev.textContent = '▾'; s.carte.classList.remove('ouverte');
+  s.carte.open = false; s.act.style.display = 'none';
   if (SECT.cle === s.cle) SECT.cle = '';
 }
 function ouvrirSection(s, defiler) {
-  s.corps.hidden = false; s.act.style.display = 'flex'; s.chev.textContent = '▴'; s.carte.classList.add('ouverte');
+  s.carte.open = true; s.act.style.display = 'inline-flex';
   SECT.cle = s.cle;
   if (defiler) setTimeout(() => s.carte.scrollIntoView({block: 'start', behavior: 'smooth'}), 30);
 }
@@ -2575,22 +2605,20 @@ function basculerSection(cle) {
   ouvrirSection(s, true);
 }
 function sectionReglage(ev, cle, titre, construire) {
-  const carte = el('div', '', app, {className: 'carte section-r'});
-  const tete = el('div', '', carte, {className: 'tete-s', tabIndex: 0, role: 'button'});
+  const carte = el('details', '', app, {className: 'carte repliable section-r'});
+  const tete = el('summary', '', carte);
   el('h3', titre, tete);
-  const chev = el('span', '▾', tete, {className: 'chev'});
-  const act = el('div', '', tete, {className: 'actions-s'});
+  const act = el('span', '', tete, {className: 'act-p'});
   act.style.display = 'none';
-  const corps = el('div', '', carte, {className: 'corps-s', hidden: true});
-  const s = SECTIONS[cle] = {cle, carte, tete, corps, act, chev, api: null};
+  const corps = el('div', '', carte, {className: 'corps-s'});
+  const s = SECTIONS[cle] = {cle, carte, tete, corps, act, api: null};
   rond('croix', 'Annuler les modifications et fermer', act, e => {
-    e.stopPropagation();
+    e.preventDefault(); e.stopPropagation();
     const m = s.api && s.api.modifs ? s.api.modifs() : null;
     if (m && (m.erreur || m.file.length)) { SECT.cle = ''; admin(); } else fermerSection(s);  // des modifications à écarter : on recharge la page
   });
-  rond('coche', 'Enregistrer et fermer', act, e => { e.stopPropagation(); basculerSection(cle); });
-  tete.onclick = () => basculerSection(cle);
-  tete.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculerSection(cle); } };
+  rond('coche', 'Enregistrer et fermer', act, e => { e.preventDefault(); e.stopPropagation(); basculerSection(cle); });
+  tete.onclick = e => { if (e.target.closest('.rond')) return; e.preventDefault(); basculerSection(cle); };
   s.api = construire(corps, s) || null;
   if (SECT.cle === cle && SECT.ev === ev.id) ouvrirSection(s, true);
   return s;
@@ -2727,6 +2755,7 @@ function boutonArchivage(ev) {
     ev.archive ? 'Réactiver ' + ev.nom + ' ?' : 'Archiver ' + ev.nom + ' ?',
     ev.archive ? 'Les inscriptions et le QR code refonctionnent selon les dates de l\'événement.' : 'Les inscriptions sont fermées, le QR code devient inactif et l\'événement n\'est plus compté parmi les événements ouverts. Rien n\'est effacé : tu peux le réactiver.',
     () => appel('adminArchiver', [P.admin, ev.id, !ev.archive], () => { toast(ev.archive ? 'Événement réactivé.' : 'Événement archivé.'); ouvertId = ''; vue = ''; admin(); })));
+  b.style.cssText = 'display:block;width:100%;margin:14px 0 0';
 }
 
 /** Journal des signalements (admin) : tous, traités ou non, chargés à l'ouverture de la carte. */
