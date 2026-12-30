@@ -38,6 +38,16 @@
   .et.on{background:#fffaf0;border-color:#ffcc20}.et.on svg,.et.rec svg{filter:none}
   .et.rec{background:#fff0c9;border-color:var(--bt);box-shadow:0 0 0 4px var(--bord2)}
   .coord a{color:var(--bt);font-weight:600}
+  .col-cb{width:44px;flex:none;text-align:center;display:inline-block;margin:0}
+  .aide-rond{flex:none;width:26px;height:26px;min-width:0;padding:0;margin:0;border-radius:50%;background:#fff;color:var(--bt);border:1.5px solid var(--bt);font-size:15px;font-weight:700;line-height:1}
+  .aide-rond.ouvert{background:var(--bt);color:#fff}
+  details.repliable>summary{cursor:pointer;list-style:revert;color:var(--titre)}
+  details.repliable>summary h3{display:inline;margin:0}
+  details.repliable[open]>summary{margin-bottom:8px}
+  .barre-match{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 4px}
+  .barre-match .et{width:38px;height:38px;cursor:pointer}.barre-match .et svg{width:32px;height:32px}
+  .et.mini{width:38px;height:38px;margin:0 0 0 6px}.et.mini svg{width:32px;height:32px}
+  .ligne.flash{background:#fff3c4;transition:background .4s}
   body{font-family:system-ui,sans-serif;margin:0 auto;max-width:520px;padding:0 16px 24px;color:#3d1f14;background:var(--fond)}
   body::before{content:"";display:block;height:7px;margin:0 -16px 8px;box-shadow:0 1px 2px rgba(61,31,20,.2);background:linear-gradient(90deg,#000,#784f17,#5bcefa,#f5a9b8,#fff) left/22% 100% no-repeat,linear-gradient(90deg,#ff4d4d,#ff6a3d,#ff8a2e,#ffab24,#ffcc20,#f2e52e,#bfe043,#7fd35a,#45c77c,#2bbfa8,#2bb4d0,#3a9de8,#4f7fee,#6a63e6,#8653d6,#a24cc4) right/77% 100% no-repeat}
   h2{color:var(--titre);margin:14px 0 6px} h3{margin:0 0 8px;color:var(--titre)}
@@ -212,6 +222,8 @@ function noterIndice(token, evt) {
 })();
 // ----- « Mes Étincel' » : liste gardée sur ce téléphone, toutes équipes d'organisation confondues -----
 const LISTE = 'etincel_liste';
+/** Date du jour sur ce téléphone (AAAA-MM-JJ), à l'heure locale et non en UTC : après minuit, le jour doit déjà avoir changé. */
+function jourLocal() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function lireListe() {
   let l = [];
   try { l = JSON.parse(localStorage.getItem(LISTE) || '[]'); } catch (e) {}
@@ -248,7 +260,7 @@ function retenirAdmin(data) {
 }
 function oublierAdmin() { ecrireListe(lireListe().filter(y => !(y.t === 'a' && y.id === P.admin))); }
 function memoriserListe(nom, a, r, api) {
-  if (nom === 'monProfil' && r && r.event) ajouterListe({api: api || P.api, t: 'p', id: a[0], nom: r.event.nom, moi: r.moi.nom, debut: r.event.debut, fin: r.event.fin});
+  if (nom === 'monProfil' && r && r.event) ajouterListe({api: api || P.api, t: 'p', id: a[0], nom: r.event.nom, moi: r.moi.nom, debut: r.event.debut, fin: r.event.fin, matchs: (r.autres || []).filter(o => Object.keys(o.partage || {}).length > 0).length});
 
 }
 let ouvertListe = null;
@@ -268,7 +280,8 @@ function accueil() {
     return;
   }
   if (!liste.length) el('p', 'Scanne le QR code de ton événement ou ouvre ton lien personnel : tes Étincel\' s\'afficheront ici, sur ce téléphone.', app, {className: 'discret'});
-  const auj = new Date().toISOString().slice(0, 10);
+  const auj = jourLocal();
+  const barreEv = el('div', '', app, {className: 'carte barre-match', hidden: true}), versEv = {};
   liste.forEach(x => {
     const c = el('div', '', app, {className: 'carte', style: 'cursor:pointer'});
     const ouvrir = () => { location.href = URL_PAGE + '?api=' + x.api + '&' + (x.t === 'a' ? 'admin=' : 'p=') + encodeURIComponent(x.id); };
@@ -278,6 +291,11 @@ function accueil() {
     if (x.t === 'p' && window.PH && PH.on) { const lg = PH.logoEntree(th, x.id, titreL); if (lg) th.style.alignItems = 'center'; }
     const boutonsL = {};
     const bar = el('div', '', c, {className: 'actions barreev'});
+    if (x.t === 'p' && x.matchs > 0) {
+      const m = el('button', '', th, {type: 'button', className: 'et rec mini', title: 'Réciproque avec ' + x.matchs + ' personne' + (x.matchs > 1 ? 's' : '') + ' : touche pour les voir'});
+      m.innerHTML = ETINCELLE;
+      m.onclick = e => { e.stopPropagation(); versEv[x.id](); };
+    }
     const ouvrirPan = (t, force) => {
       const z0 = c.querySelector('.panliste'), meme = z0 && z0.dataset.t === t;
       document.querySelectorAll('.panliste,.panlien').forEach(z => z.remove()); document.querySelectorAll('.carte .rond.ouvert').forEach(b => b.classList.remove('ouvert'));
@@ -295,6 +313,7 @@ function accueil() {
       }).withFailureHandler(e => { toast(e.message, true); fermer(); }).monProfil(x.id);
     };
     if (x.t === 'p') {
+      versEv[x.id] = () => { c.scrollIntoView({behavior: 'smooth', block: 'start'}); ouvrirPan('participants', true); };
       boutonsL.participants = rond('groupe', 'Participant·es', bar, () => ouvrirPan('participants'));
       if (auj <= x.fin) boutonsL.pause = rond('pause', 'Mettre mes demandes en pause', bar, () => ouvrirPan('pause'));
     }
@@ -309,6 +328,14 @@ function accueil() {
     c.appendChild(bar);
     if (ouvertListe && ouvertListe.id === x.id && (boutonsL[ouvertListe.t] || ouvertListe.t === 'complet')) ouvrirPan(ouvertListe.t, true);
   });
+  { const avecM = liste.filter(x => x.t === 'p' && x.matchs > 0);
+    if (liste.length > 1 && avecM.length) {  // raccourci en haut de la liste : mes Étincel' où c'est réciproque
+      barreEv.hidden = false; app.insertBefore(barreEv, barreEv.parentNode.children[2] || null);
+      const ic = el('button', '', barreEv, {type: 'button', className: 'et rec', title: 'Aller à mes Étincel\' où c\'est réciproque'}); ic.innerHTML = ETINCELLE;
+      let suiv = 0; ic.onclick = () => { versEv[avecM[suiv % avecM.length].id](); suiv++; };
+      el('span', 'Réciproque dans :', barreEv, {className: 'discret'});
+      avecM.forEach(x => { const b = el('button', x.nom, barreEv, {type: 'button', className: 'pilule fmt'}); b.onclick = () => versEv[x.id](); });
+    } }
   boutonInstaller(app);
   if (!liste.some(x => x.t === 'a')) {  // appli installée sans accès admin mémorisé : on peut coller le lien admin
     const zone = el('div', '', app, {hidden: true, className: 'carte'});
@@ -1163,14 +1190,14 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
     }
     }
     if ((!zone || avecMoi) && (d.event.champs || []).length && d.event.mode !== 'collecte' && !d.moi.statut) {
-      const cr = el('div', '', app, {className: 'carte'});
-      el('b', 'Mes réponses', cr);
+      const cr = carteRepliable('Mes réponses', token + 'rep');
       const lire = champsLibres(d.event.champs, cr, d.moi.reponses);
       if (d.event.champs.some(c => c.k)) bouton('Enregistrer mes réponses', cr, () => { const rep = lire(); appel('enregistrerReponses', [token, rep], () => { toast('Réponses enregistrées.'); profil(token, false, null, d2 => { d2.moi.reponses = rep; }); }); });
     }
     versListe = el('div', '', app);
     const groupe = d.autres.length ? el('div', '', app, {className: 'carte'}) : null;
     if (groupe) el('h3', 'Participant.es', el('div', '', groupe, {className: 'entete'}));
+    const barreMatch = groupe ? el('div', '', groupe, {className: 'barre-match', hidden: true}) : null, matchs = [];
     ordreParticipants(d).forEach(a => {
       const c = el('div', '', groupe, {className: 'ligne'});
       const teteP = el('div', '', c, {style: 'display:flex;align-items:center;gap:8px'});
@@ -1182,6 +1209,7 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
       afficherReponses(d.event.champs, a.reponses, c);
       const mesC = Object.keys(NOMS).filter(k => d.moi[k] && !d.moi.reserve.includes(k));
       const choisi = Object.values(a.jePartage || {}).some(Boolean), reciproque = Object.keys(a.partage || {}).length > 0;
+      if (reciproque) matchs.push({nom: a.nom, ligne: c});
       if (choisi && !reciproque && !a.attente) el('span', 'choix enregistré', teteP, {style: 'font-size:12px;color:#8a8a8a;font-style:italic'});
       if (d.event.etat !== 'clos' && !a.pause && !d.moi.pause && !d.moi.suspendu && (mesC.length || choisi)) {
         const et = el('button', '', teteP, {type: 'button', className: 'et' + (reciproque ? ' rec' : choisi ? ' on' : ''),
@@ -1233,9 +1261,19 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
         });
       };
     });
+    if (barreMatch && matchs.length) {  // raccourci vers les personnes avec qui c'est réciproque (utile dans une longue liste)
+      barreMatch.hidden = false;
+      let suivant = 0;
+      const aller = m => { m.ligne.scrollIntoView({behavior: 'smooth', block: 'center'}); m.ligne.classList.add('flash'); setTimeout(() => m.ligne.classList.remove('flash'), 1800); };
+      const ic = el('button', '', barreMatch, {type: 'button', className: 'et rec', title: 'Aller aux personnes avec qui c\'est réciproque'});
+      ic.innerHTML = ETINCELLE;
+      ic.onclick = () => { aller(matchs[suivant % matchs.length]); suivant++; };
+      el('span', 'Réciproque avec :', barreMatch, {className: 'discret'});
+      matchs.forEach(m => { const b = el('button', m.nom, barreMatch, {type: 'button', className: 'pilule fmt'}); b.onclick = () => aller(m); });
+    }
     if (!zone || zone.dataset.complet === '1') {
-    if (profilLocal()) el('button', 'Oublier mon profil enregistré sur ce téléphone', app, {className: 'danger'}).onclick = () => { memoire('profil_local', ''); profil(token); };
-    const bRetrait = el('button', 'Me retirer et effacer mes données', app, {className: 'danger'});
+    if (profilLocal()) el('button', 'Oublier mon profil enregistré sur ce téléphone', app, {className: 'danger', style: 'width:100%;margin:6px 0'}).onclick = () => { memoire('profil_local', ''); profil(token); };
+    const bRetrait = el('button', 'Me retirer et effacer mes données', app, {className: 'danger', style: 'width:100%;margin:6px 0'});
     bRetrait.onclick = () => demander(bRetrait, 'Effacer ton profil de cet événement ?', 'Tes données de cet événement seront supprimées, sans retour possible.', () =>
       appel('seRetirer', [token], () => {
         memoire('profil_' + d.event.id, '');
@@ -1983,7 +2021,7 @@ function montrerPanneau(nom) {
     el('span', 'Ce lien est personnel, ne pas le partager.', carte, {className: 'discret', style: 'font-size:13px'});
     accesPerso(ACCES.adresse, ACCES.message, carte, ACCES.contact);
     if (ACCES.contact && ACCES.contact.nomModifiable) champNom(panneau, 'Mon prénom ou pseudo');
-    if (ACCES.contact && window.PH && PH.on) PH.maPhotoAdmin(panneau, ACCES.contact.photo, ACCES.contact.nomAff || NOM_ADMIN);
+    if (P.admin && ACCES.contact && window.PH && PH.on) PH.maPhotoAdmin(panneau, ACCES.contact.photo, ACCES.contact.nomAff || NOM_ADMIN);
     if (DATA_ADMIN && DATA_ADMIN.principal && REGL.repere) carteOptions(panneau);
   }
 }
@@ -2333,9 +2371,17 @@ function ligneSignalementsListe(data, ev, parent) {
 }
 
 /** Participant·e : une seule carte « Mon profil » : photo, prénom ou pseudo, coordonnées (avec cadenas). Tout se modifie à tout moment. */
+const REPLIEES = {};
+/** Carte repliée à l'ouverture ; son état ouvert/fermé est gardé quand la page se redessine. */
+function carteRepliable(titre, cle) {
+  const cr = el('details', '', app, {className: 'carte repliable'});
+  cr.open = !!REPLIEES[cle];
+  cr.addEventListener('toggle', () => { REPLIEES[cle] = cr.open; });
+  el('h3', titre, el('summary', '', cr));
+  return cr;
+}
 function carteMonProfil(d, token) {
-  const cr = el('div', '', app, {className: 'carte'});
-  el('h3', 'Mon profil', cr, {style: 'margin:0 0 8px'});
+  const cr = carteRepliable('Mon profil', token + 'profil');
   if (window.PH && PH.on) PH.maPhoto(cr, d, token, true);
   const champs = {}, reserve = {};
   ['mail', 'tel', 'msg'].forEach(k => { reserve[k] = {valeur: d.moi.reserve.includes(k)}; });
@@ -2535,9 +2581,16 @@ function fiche(data, ev) {
     repereQuota(lim, ev, 'Quand la limite est atteinte, les nouvelles personnes sont mises sur liste d\'attente. Si une place se libère, la première est prévenue et a 24 h pour confirmer, sinon la place passe à la suivante. ');
     bouton('Enregistrer', lim, () => appel('adminLimite', [P.admin, ev.id, mx.value, lm.value, lt.value], () => { toast('Enregistré.'); admin(); }));
     const ch = el('div', '', app, {className: 'carte'});
-    el('h3', 'Lignes libres', ch);
+    const enteteCh = el('div', '', ch, {style: 'display:flex;align-items:center;gap:8px;margin-bottom:6px'});
+    el('h3', 'Champs libres', enteteCh, {style: 'margin:0;flex:1'});
+    const aideCh = el('p', 'Un titre seul s\'affiche en couleur et en gras. Coche « Texte » pour une zone de réponse (200 signes, 3 lignes), ou « Case » pour une case à cocher. Une seule des deux par ligne. La puce à gauche (lignes « Texte ») affiche la réponse seule, sans le titre, dans une pastille de couleur à côté du nom (40 signes). Exemple : Pronoms, Âge, Commune, Passion…', ch, {className: 'discret', hidden: true, style: 'font-size:13px;margin:0 0 8px'});
+    const bAide = el('button', '?', enteteCh, {type: 'button', className: 'aide-rond', title: 'Comment ça marche ?'});
+    bAide.setAttribute('aria-label', 'Comment ça marche ?');
+    bAide.onclick = () => { aideCh.hidden = !aideCh.hidden; bAide.classList.toggle('ouvert', !aideCh.hidden); };
     if (!optionOK('champs')) { const zl = el('div', '', ch, {className: 'deplie'}); messageOptions(['champs'], zl); }
-    el('p', 'Un titre seul s\'affiche en couleur et en gras. Coche « Texte » pour une zone de réponse (200 signes, 3 lignes), ou « Case » pour une case à cocher. Une seule des deux par ligne. La puce à gauche (lignes « Texte ») affiche la réponse seule, sans le titre, dans une pastille de couleur à côté du nom (40 signes). Exemple : Pronoms, Âge, Commune, Passion…', ch, {className: 'discret', style: 'font-size:13px'});
+    const teteCol = el('div', '', ch, {style: 'display:flex;align-items:center;gap:6px;font-size:13px;color:var(--discret)'});
+    el('span', '', teteCol, {style: 'width:22px;flex:none'}); el('span', '', teteCol, {style: 'flex:1'});
+    el('span', 'Texte', teteCol, {className: 'col-cb'}); el('span', 'Case', teteCol, {className: 'col-cb'});
     const lignesC = el('div', '', ch);
     const liste = (ev.champs || []).map(c => ({t: c.t, k: c.k, p: c.p ? 1 : 0}));
     const dessiner = () => {
@@ -2550,9 +2603,9 @@ function fiche(data, ev) {
         pu.onclick = () => { c.p = c.p ? 0 : 1; dessiner(); };
         const ti = el('input', '', r, {value: c.t, maxLength: 80, placeholder: 'Titre de la ligne', style: 'flex:1;margin:0'});
         const fait = k => {
-          const l = el('label', '', r, {className: 'coche', style: 'margin:0;white-space:nowrap'});
+          const l = el('label', '', r, {className: 'coche col-cb', style: 'margin:0'});
           const x = el('input', '', l, {type: 'checkbox', checked: c.k === k});
-          l.append(k === 'texte' ? ' Texte' : ' Case');
+          x.setAttribute('aria-label', k === 'texte' ? 'Texte' : 'Case');
           x.onchange = () => { c.k = x.checked ? k : ''; if (c.k !== 'texte') c.p = 0; dessiner(); };
         };
         fait('texte'); fait('case');
@@ -2561,7 +2614,7 @@ function fiche(data, ev) {
       });
     };
     dessiner();
-    bouton('Enregistrer les lignes', ch, () => appel('adminChamps', [P.admin, ev.id, liste.filter(c => c.t.trim())], () => { toast('Enregistré.'); admin(); }));
+    bouton('Enregistrer les champs', ch, () => appel('adminChamps', [P.admin, ev.id, liste.filter(c => c.t.trim())], () => { toast('Enregistré.'); admin(); }));
   }
   if (window.PH && PH.on) PH.reglages(app, data, ev);
 
@@ -2700,7 +2753,7 @@ function pageContacts(data, ev) {
       });
       // la pastille change tout de suite ; retour en arrière seulement si le serveur refuse
       const avant = [pc.textContent, pc.getAttribute('style')];
-      p.contacte = {par: NOM_ADMIN || 'moi', date: new Date().toISOString().slice(0, 10)};
+      p.contacte = {par: NOM_ADMIN || 'moi', date: jourLocal()};
       pc.textContent = 'contacté par ' + p.contacte.par + ' le ' + jour(p.contacte.date);
       pc.style.cssText = 'display:block;margin:6px auto 2px;font-size:13px;';
       appel('adminContacte', [P.admin, ev.id, p.id, true], () => {}, () => { p.contacte = null; pc.textContent = avant[0]; pc.setAttribute('style', avant[1]); });
