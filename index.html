@@ -47,6 +47,14 @@
   .barre-match{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 4px}
   .barre-match .et{width:38px;height:38px;cursor:pointer}.barre-match .et svg{width:32px;height:32px}
   .et.mini{width:38px;height:38px;margin:0 0 0 6px}.et.mini svg{width:32px;height:32px}
+  .section-r{padding:0}
+  .section-r .tete-s{display:flex;align-items:center;gap:8px;padding:8px 14px;min-height:48px;cursor:pointer}
+  .section-r .tete-s h3{margin:0;flex:1}
+  .section-r .tete-s .chev{color:var(--bt);font-size:16px}
+  .section-r .actions-s{gap:6px}.section-r .actions-s .rond{margin:0}
+  .section-r .corps-s{padding:0 14px 14px}
+  .sous-bloc{border-top:1px solid var(--bord);margin-top:14px;padding-top:10px}
+  .corps-s>.sous-bloc:first-child{border-top:0;margin-top:0;padding-top:0}
   .ligne.flash{background:#fff3c4;transition:background .4s}
   body{font-family:system-ui,sans-serif;margin:0 auto;max-width:520px;padding:0 16px 24px;color:#3d1f14;background:var(--fond)}
   body::before{content:"";display:block;height:7px;margin:0 -16px 8px;box-shadow:0 1px 2px rgba(61,31,20,.2);background:linear-gradient(90deg,#000,#784f17,#5bcefa,#f5a9b8,#fff) left/22% 100% no-repeat,linear-gradient(90deg,#ff4d4d,#ff6a3d,#ff8a2e,#ffab24,#ffcc20,#f2e52e,#bfe043,#7fd35a,#45c77c,#2bbfa8,#2bb4d0,#3a9de8,#4f7fee,#6a63e6,#8653d6,#a24cc4) right/77% 100% no-repeat}
@@ -1197,6 +1205,10 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
     versListe = el('div', '', app);
     const groupe = d.autres.length ? el('div', '', app, {className: 'carte'}) : null;
     if (groupe) el('h3', 'Participant.es', el('div', '', groupe, {className: 'entete'}));
+    if (groupe && d.event.limite && !d.moi.statut) {
+      const reste = Math.max(0, d.event.limite - (d.moi.choisis || 0));
+      el('p', (reste ? 'Il te reste ' + reste + ' choix sur ' + d.event.limite + '.' : 'Tu as utilisé tes ' + d.event.limite + ' choix.') + (d.event.etat === 'ouvert' ? ' Un choix retiré n\'est pas rendu.' : ' Tu peux encore en retirer pour en choisir d\'autres.'), groupe, {className: 'discret', style: 'font-size:13px;margin:2px 0 6px'});
+    }
     const barreMatch = groupe ? el('div', '', groupe, {className: 'barre-match', hidden: true}) : null, matchs = [];
     ordreParticipants(d).forEach(a => {
       const c = el('div', '', groupe, {className: 'ligne'});
@@ -2214,7 +2226,7 @@ function liste(data) {
       });
     };
     const bascule = t => () => {
-      fermerPanneaux();
+      fermerPanneaux(); SECT.cle = '';
       const etaitOuvert = depliee && depliee.id === ev.id && depliee.t === t;
       document.querySelectorAll('.evpanel').forEach(z => z.remove());
       document.querySelectorAll('.rond.ouvert').forEach(b => b.classList.remove('ouvert'));
@@ -2518,131 +2530,200 @@ function repereQuota(parent, ev, debut) {
   a.target = '_blank'; a.rel = 'noopener noreferrer';
   p.appendChild(a);
 }
+/* ---------- Réglages d'un événement : sections repliables (une seule ouverte à la fois) ---------- */
+/* ✗ renonce aux modifications et ferme ; ✓ (ou un clic sur le titre) enregistre et ferme ; ouvrir une autre section enregistre celle qui est ouverte. */
+let SECT = {ev: '', cle: ''}, SECTIONS = {};
+const sectionsInit = ev => { if (SECT.ev !== ev.id) SECT = {ev: ev.id, cle: ''}; SECTIONS = {}; };
+function aideRonde(rangee, texte, zone) {
+  const p = el('p', texte, zone, {className: 'discret', hidden: true, style: 'font-size:13px;margin:4px 0'});
+  const b = el('button', '?', rangee, {type: 'button', className: 'aide-rond', title: 'Comment ça marche ?'});
+  b.setAttribute('aria-label', 'Comment ça marche ?');
+  b.onclick = e => { e.stopPropagation(); p.hidden = !p.hidden; b.classList.toggle('ouvert', !p.hidden); };
+  return b;
+}
+/** Déplace dans une section les cartes qu'une fonction vient d'ajouter à la page. */
+function dans(zone, fn) {
+  const n = app.childNodes.length;
+  fn();
+  while (app.childNodes.length > n) {
+    const x = app.childNodes[n];
+    if (x.classList && x.classList.contains('carte')) { x.classList.remove('carte'); x.classList.add('sous-bloc'); }
+    zone.appendChild(x);
+  }
+}
+function fermerSection(s) {
+  s.corps.hidden = true; s.act.style.display = 'none'; s.chev.textContent = '▾'; s.carte.classList.remove('ouverte');
+  if (SECT.cle === s.cle) SECT.cle = '';
+}
+function ouvrirSection(s, defiler) {
+  s.corps.hidden = false; s.act.style.display = 'flex'; s.chev.textContent = '▴'; s.carte.classList.add('ouverte');
+  SECT.cle = s.cle;
+  if (defiler) setTimeout(() => s.carte.scrollIntoView({block: 'start', behavior: 'smooth'}), 30);
+}
+/** Enregistre les modifications d'une section (s'il y en a) ; suite(true) si quelque chose a été enregistré. En cas d'échec, la section reste ouverte. */
+function sauverSection(s, suite) {
+  const m = s.api && s.api.modifs ? s.api.modifs() : null;
+  if (m && m.erreur) return toast(m.erreur, true);
+  if (!m || !m.file.length) return suite(false);
+  const aller = () => { const etape = i => i < m.file.length ? appel(m.file[i][0], m.file[i][1], () => etape(i + 1)) : suite(true); etape(0); };
+  if (m.confirmer) demander(s.tete, m.confirmer[0], m.confirmer[1], aller); else aller();
+}
+function basculerSection(cle) {
+  const s = SECTIONS[cle], o = SECTIONS[SECT.cle];
+  if (o === s) return sauverSection(s, fait => { if (fait) { SECT.cle = ''; toast('Enregistré.'); admin(); } else fermerSection(s); });
+  if (o) return sauverSection(o, fait => { if (fait) { SECT.cle = cle; toast('Enregistré.'); admin(); } else { fermerSection(o); ouvrirSection(s, true); } });
+  ouvrirSection(s, true);
+}
+function sectionReglage(ev, cle, titre, construire) {
+  const carte = el('div', '', app, {className: 'carte section-r'});
+  const tete = el('div', '', carte, {className: 'tete-s', tabIndex: 0, role: 'button'});
+  el('h3', titre, tete);
+  const chev = el('span', '▾', tete, {className: 'chev'});
+  const act = el('div', '', tete, {className: 'actions-s'});
+  act.style.display = 'none';
+  const corps = el('div', '', carte, {className: 'corps-s', hidden: true});
+  const s = SECTIONS[cle] = {cle, carte, tete, corps, act, chev, api: null};
+  rond('croix', 'Annuler les modifications et fermer', act, e => {
+    e.stopPropagation();
+    const m = s.api && s.api.modifs ? s.api.modifs() : null;
+    if (m && (m.erreur || m.file.length)) { SECT.cle = ''; admin(); } else fermerSection(s);  // des modifications à écarter : on recharge la page
+  });
+  rond('coche', 'Enregistrer et fermer', act, e => { e.stopPropagation(); basculerSection(cle); });
+  tete.onclick = () => basculerSection(cle);
+  tete.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculerSection(cle); } };
+  s.api = construire(corps, s) || null;
+  if (SECT.cle === cle && SECT.ev === ev.id) ouvrirSection(s, true);
+  return s;
+}
+
 function fiche(data, ev) {
   if (ev.mode === 'collecte') return ficheCollecte(data, ev);
   flecheRetour(() => { ouvertId = ''; vue = ''; admin(); }, 'Retour à mes événements');
   enteteEvenement(ev, 'gerer');
   el('p', 'État : ' + (ev.archive ? 'archivée' : ETATS[ev.etat]) + '. Contacts du ' + jour(ev.debut) + ' au ' + jour(ev.fin) + '.');
-  if (ev.etat !== 'clos') {
-    const id = el('div', '', app, {className: 'carte'});
-    el('div', 'Nom et date', id, {className: 'sous', style: 'margin-top:0'});
-    const nomEv = el('input', '', id, {value: ev.nom, maxLength: 80});
-    el('div', 'Description (reprise sur l\'affiche, facultatif)', id, {className: 'discret'});
-    const descEv = el('textarea', '', id, {rows: 2, maxLength: 200, value: ev.description || '', placeholder: 'Une phrase pour présenter l\'événement', style: 'font-family:inherit'});
-    const dateEv = el('input', '', id, {type: 'date', value: ev.date});
-    el('p', 'Les QR codes et les liens déjà donnés restent valables. Un QR code imprimé garde l\'ancienne date : pense à le réimprimer.', id, {className: 'discret', style: 'font-size:13px;margin:4px 0'});
-    el('div', 'Mode de l\'Étincel\'', id, {className: 'sous'});
-    let sel = null;
-    if (ev.etat !== 'clos') {
-      sel = el('select', '', id);
-      (ev.inscrits || ev.participants.length ? MODES_CHOIX : Object.keys(MODES)).forEach(m => el('option', MODES[m][0], sel, {value: m, selected: m === (ev.mode || 'mystere')}));
-      verrouMode(sel);
-      const df = el('p', MODES[ev.mode || 'mystere'][1], id, {className: 'discret', style: 'margin:4px 0'});
-      sel.onchange = () => { df.textContent = MODES[sel.value][1]; };
-    } else {
-      const pm = el('p', '', id, {style: 'margin:4px 0'}); el('b', MODES[ev.mode || 'mystere'][0], pm); pm.append(' : ' + MODES[ev.mode || 'mystere'][1]);
-      el('p', 'Le mode ne peut plus changer une fois l\'événement terminé.', id, {className: 'discret', style: 'margin:4px 0'});
-    }
-    if (sel) el('p', 'Le mode peut changer tant que personne n\'est inscrit·e ; ensuite entre « mystère » et « en lumière » seulement, jusqu\'à ce qu\'un·e participant·e lance une étincelle.', id, {className: 'discret', style: 'font-size:13px;margin:4px 0'});
-    el('div', 'Durées', id, {className: 'sous'});
-    const deux = el('div', '', id, {className: 'deux'});
+  sectionsInit(ev);
+  const ouvert = ev.etat !== 'clos';
+  if (ouvert) sectionReglage(ev, 'car', 'Caractéristiques', c => {
+    el('div', 'Nom et date', c, {className: 'sous', style: 'margin-top:0'});
+    const nomEv = el('input', '', c, {value: ev.nom, maxLength: 80});
+    el('div', 'Description (reprise sur l\'affiche, facultatif)', c, {className: 'discret'});
+    const descEv = el('textarea', '', c, {rows: 2, maxLength: 200, value: ev.description || '', placeholder: 'Une phrase pour présenter l\'événement', style: 'font-family:inherit'});
+    const dateEv = el('input', '', c, {type: 'date', value: ev.date});
+    el('p', 'Les QR codes et les liens déjà donnés restent valables. Un QR code imprimé garde l\'ancienne date : pense à le réimprimer.', c, {className: 'discret', style: 'font-size:13px;margin:4px 0'});
+    const ligneMode = el('div', '', c, {className: 'sous', style: 'display:flex;align-items:center;gap:8px'});
+    el('span', 'Mode de l\'Étincel\'', ligneMode, {style: 'flex:1'});
+    aideRonde(ligneMode, 'Le mode peut changer tant que personne n\'est inscrit·e ; ensuite entre « mystère » et « en lumière » seulement, jusqu\'à ce qu\'un·e participant·e lance une étincelle.', c);
+    const sel = el('select', '', c);
+    (ev.inscrits || ev.participants.length ? MODES_CHOIX : Object.keys(MODES)).forEach(m => el('option', MODES[m][0], sel, {value: m, selected: m === (ev.mode || 'mystere')}));
+    verrouMode(sel);
+    const df = el('p', MODES[ev.mode || 'mystere'][1], c, {className: 'discret', style: 'margin:4px 0'});
+    // Mode mystère : nombre de choix par personne (5 par défaut ; compteur vide = pas de limite).
+    let lim = ev.limite;
+    const ligneLim = el('div', '', c, {style: 'align-items:center;gap:8px;margin:8px 0'});
+    const ic = el('span', '', ligneLim, {className: 'et on mini', style: 'margin:0'}); ic.innerHTML = ETINCELLE;
+    const moins = el('button', '−', ligneLim, {type: 'button', className: 'aide-rond', title: 'Un choix de moins'});
+    const val = el('b', '', ligneLim, {style: 'min-width:3ch;text-align:center'});
+    const plus = el('button', '+', ligneLim, {type: 'button', className: 'aide-rond', title: 'Un choix de plus'});
+    const txt = el('span', '', ligneLim, {className: 'discret', style: 'flex:1;font-size:13px'});
+    const dessinerLim = () => { val.textContent = lim || ''; txt.textContent = lim ? 'choix au plus par personne' : 'Pas de limite de choix'; };
+    moins.onclick = () => { lim = Math.max(0, (lim || 0) - 1); dessinerLim(); };
+    plus.onclick = () => { lim = Math.min(999, (lim || 0) + 1); dessinerLim(); };
+    dessinerLim();
+    sel.onchange = () => { df.textContent = MODES[sel.value][1]; ligneLim.style.display = sel.value === 'mystere' ? 'flex' : 'none'; };
+    sel.onchange();
+    el('div', 'Durées', c, {className: 'sous'});
+    const deux = el('div', '', c, {className: 'deux'});
     const g1 = el('div', '', deux), g2 = el('div', '', deux);
     el('div', 'Délai avant mise en relation (jours)', g1, {className: 'discret'});
     const delai = el('input', '', g1, {type: 'number', min: 0, max: 365, value: ev.delai || 0});
     el('div', 'Durée de l\'Étincel\' (jours)', g2, {className: 'discret'});
     const jours = el('input', '', g2, {type: 'number', min: 1, max: 365, value: ev.jours});
-    const rr = el('div', '', id, {className: 'actions', style: 'justify-content:flex-end'});
-    rond('croix', 'Annuler les modifications', rr, () => {
-      nomEv.value = ev.nom; descEv.value = ev.description || ''; dateEv.value = ev.date; if (sel) { sel.value = ev.mode || 'mystere'; sel.onchange(); }
-      delai.value = ev.delai || 0; jours.value = ev.jours; toast('Modifications annulées.');
-    });
-    const bEnr = rond('coche', 'Enregistrer', rr, () => {
+    if (window.PH && PH.on) PH.reglages(c, data, ev, 'logo');
+    return {modifs: () => {
       const file = [];
       const renomme = nomEv.value !== ev.nom || dateEv.value !== ev.date;
       const descChangee = descEv.value !== (ev.description || '');
       const dureesChangees = String(delai.value) !== String(ev.delai || 0) || String(jours.value) !== String(ev.jours);
       if (renomme || descChangee) file.push(['adminRenommer', [P.admin, ev.id, nomEv.value, dateEv.value, descEv.value]]);
-      if (sel && sel.value !== (ev.mode || 'mystere')) file.push(['adminMode', [P.admin, ev.id, sel.value]]);
+      if (sel.value !== (ev.mode || 'mystere')) file.push(['adminMode', [P.admin, ev.id, sel.value]]);
+      if (sel.value === 'mystere' && (lim || 0) !== (ev.limite || 0)) file.push(['adminChoixLimite', [P.admin, ev.id, lim || 0]]);
       if (dureesChangees) file.push(['adminDurees', [P.admin, ev.id, delai.value, jours.value]]);
-      if (!file.length) { toast('Rien n\'a changé.'); return; }
-      const suite = i => i < file.length ? appel(file[i][0], file[i][1], () => suite(i + 1)) : admin();
-      if (renomme || dureesChangees) demander(rr, 'Enregistrer ces modifications ?', 'Si la nouvelle date de fin est passée, les coordonnées seront effacées dans la nuit, sans retour possible.', () => suite(0));
-      else suite(0);
-    });
-  }
-  if (ev.etat !== 'clos') {
-    const lim = el('div', '', app, {className: 'carte'});
-    el('h3', 'Places et liste d\'attente', lim);
-    el('div', 'Nombre maximal de participant·es (' + ev.quota + ' au plus)', lim, {className: 'discret'});
-    const mx = el('input', '', lim, {type: 'number', min: 0, max: ev.quota, value: ev.max || '', placeholder: 'Sans limite choisie (' + ev.quota + ')'});
-    el('div', 'Contact de l\'organisation, montré aux personnes sur liste d\'attente', lim, {className: 'discret'});
-    const lm = el('input', '', lim, {type: 'email', value: ev.smail || '', placeholder: 'E-mail'});
-    const lt = el('input', '', lim, {type: 'tel', value: ev.stel || '', placeholder: 'Téléphone'});
-    repereQuota(lim, ev, 'Quand la limite est atteinte, les nouvelles personnes sont mises sur liste d\'attente. Si une place se libère, la première est prévenue et a 24 h pour confirmer, sinon la place passe à la suivante. ');
-    bouton('Enregistrer', lim, () => appel('adminLimite', [P.admin, ev.id, mx.value, lm.value, lt.value], () => { toast('Enregistré.'); admin(); }));
-    const ch = el('div', '', app, {className: 'carte'});
-    const enteteCh = el('div', '', ch, {style: 'display:flex;align-items:center;gap:8px;margin-bottom:6px'});
+      return {file, confirmer: renomme || dureesChangees ? ['Enregistrer ces modifications ?', 'Si la nouvelle date de fin est passée, les coordonnées seront effacées dans la nuit, sans retour possible.'] : null};
+    }};
+  });
+  if (ouvert) sectionReglage(ev, 'ins', 'Inscription', c => {
+    el('div', 'Places et liste d\'attente', c, {className: 'sous', style: 'margin-top:0'});
+    el('div', 'Nombre maximal de participant·es (' + ev.quota + ' au plus)', c, {className: 'discret'});
+    const mx = el('input', '', c, {type: 'number', min: 0, max: ev.quota, value: ev.max || '', placeholder: 'Sans limite choisie (' + ev.quota + ')'});
+    el('div', 'Contact de l\'organisation, montré aux personnes sur liste d\'attente', c, {className: 'discret'});
+    const lm = el('input', '', c, {type: 'email', value: ev.smail || '', placeholder: 'E-mail'});
+    const lt = el('input', '', c, {type: 'tel', value: ev.stel || '', placeholder: 'Téléphone'});
+    repereQuota(c, ev, 'Quand la limite est atteinte, les nouvelles personnes sont mises sur liste d\'attente. Si une place se libère, la première est prévenue et a 24 h pour confirmer, sinon la place passe à la suivante. ');
+    if (window.PH && PH.on) PH.reglages(c, data, ev, 'part');
+    const sb = el('div', '', c, {className: 'sous-bloc'});
+    const enteteCh = el('div', '', sb, {style: 'display:flex;align-items:center;gap:8px;margin-bottom:6px'});
     el('h3', 'Champs libres', enteteCh, {style: 'margin:0;flex:1'});
-    const aideCh = el('p', 'Un titre seul s\'affiche en couleur et en gras. Coche « Texte » pour une zone de réponse (200 signes, 3 lignes), ou « Case » pour une case à cocher. Une seule des deux par ligne. La puce à gauche (lignes « Texte ») affiche la réponse seule, sans le titre, dans une pastille de couleur à côté du nom (40 signes). Exemple : Pronoms, Âge, Commune, Passion…', ch, {className: 'discret', hidden: true, style: 'font-size:13px;margin:0 0 8px'});
-    const bAide = el('button', '?', enteteCh, {type: 'button', className: 'aide-rond', title: 'Comment ça marche ?'});
-    bAide.setAttribute('aria-label', 'Comment ça marche ?');
-    bAide.onclick = () => { aideCh.hidden = !aideCh.hidden; bAide.classList.toggle('ouvert', !aideCh.hidden); };
-    if (!optionOK('champs')) { const zl = el('div', '', ch, {className: 'deplie'}); messageOptions(['champs'], zl); }
-    const teteCol = el('div', '', ch, {style: 'display:flex;align-items:center;gap:6px;font-size:13px;color:var(--discret)'});
+    aideRonde(enteteCh, 'Un titre seul s\'affiche en couleur et en gras. Coche « Texte » pour une zone de réponse (200 signes, 3 lignes), ou « Case » pour une case à cocher. Une seule des deux par ligne. La puce à gauche (lignes « Texte ») affiche la réponse seule, sans le titre, dans une pastille de couleur à côté du nom (40 signes). Exemple : Pronoms, Âge, Commune, Passion…', sb);
+    if (!optionOK('champs')) { const zl = el('div', '', sb, {className: 'deplie'}); messageOptions(['champs'], zl); }
+    const teteCol = el('div', '', sb, {style: 'display:flex;align-items:center;gap:6px;font-size:13px;color:var(--discret)'});
     el('span', '', teteCol, {style: 'width:22px;flex:none'}); el('span', '', teteCol, {style: 'flex:1'});
     el('span', 'Texte', teteCol, {className: 'col-cb'}); el('span', 'Case', teteCol, {className: 'col-cb'});
-    const lignesC = el('div', '', ch);
-    const liste = (ev.champs || []).map(c => ({t: c.t, k: c.k, p: c.p ? 1 : 0}));
+    const lignesC = el('div', '', sb);
+    const liste = (ev.champs || []).map(x => ({t: x.t, k: x.k, p: x.p ? 1 : 0}));
+    const empreinte = () => JSON.stringify(liste.filter(x => x.t.trim()).map(x => ({t: x.t, k: x.k || '', p: x.p ? 1 : 0})));
+    const depart = empreinte();
     const dessiner = () => {
       lignesC.textContent = '';
       if (!liste.length || liste[liste.length - 1].t) liste.push({t: '', k: ''});
-      liste.forEach((c, i) => {
-        const r = el('div', '', lignesC, {style: 'display:flex;align-items:center;gap:6px;margin:6px 0;opacity:' + (c.t ? '1' : '.5')});
-        const pu = el('button', '', r, {type: 'button', className: 'puce-pastille' + (c.p && c.k === 'texte' ? ' on' : ''), disabled: c.k !== 'texte', title: 'Pastille : affiche la réponse seule, sans le titre, à côté du nom (ligne « Texte » seulement)'});
+      liste.forEach((x, i) => {
+        const r = el('div', '', lignesC, {style: 'display:flex;align-items:center;gap:6px;margin:6px 0;opacity:' + (x.t ? '1' : '.5')});
+        const pu = el('button', '', r, {type: 'button', className: 'puce-pastille' + (x.p && x.k === 'texte' ? ' on' : ''), disabled: x.k !== 'texte', title: 'Pastille : affiche la réponse seule, sans le titre, à côté du nom (ligne « Texte » seulement)'});
         pu.setAttribute('aria-label', 'Afficher la réponse en pastille');
-        pu.onclick = () => { c.p = c.p ? 0 : 1; dessiner(); };
-        const ti = el('input', '', r, {value: c.t, maxLength: 80, placeholder: 'Titre de la ligne', style: 'flex:1;margin:0'});
+        pu.onclick = () => { x.p = x.p ? 0 : 1; dessiner(); };
+        const ti = el('input', '', r, {value: x.t, maxLength: 80, placeholder: 'Titre de la ligne', style: 'flex:1;margin:0'});
         const fait = k => {
           const l = el('label', '', r, {className: 'coche col-cb', style: 'margin:0'});
-          const x = el('input', '', l, {type: 'checkbox', checked: c.k === k});
-          x.setAttribute('aria-label', k === 'texte' ? 'Texte' : 'Case');
-          x.onchange = () => { c.k = x.checked ? k : ''; if (c.k !== 'texte') c.p = 0; dessiner(); };
+          const ck = el('input', '', l, {type: 'checkbox', checked: x.k === k});
+          ck.setAttribute('aria-label', k === 'texte' ? 'Texte' : 'Case');
+          ck.onchange = () => { x.k = ck.checked ? k : ''; if (x.k !== 'texte') x.p = 0; dessiner(); };
         };
         fait('texte'); fait('case');
-        ti.oninput = () => { const avant = !!c.t; c.t = ti.value; r.style.opacity = c.t ? '1' : '.5'; if (!avant && c.t && i === liste.length - 1) dessiner(); };
-        ti.onchange = () => { c.t = ti.value; };
+        ti.oninput = () => { const avant = !!x.t; x.t = ti.value; r.style.opacity = x.t ? '1' : '.5'; if (!avant && x.t && i === liste.length - 1) dessiner(); };
+        ti.onchange = () => { x.t = ti.value; };
       });
     };
     dessiner();
-    bouton('Enregistrer les champs', ch, () => appel('adminChamps', [P.admin, ev.id, liste.filter(c => c.t.trim())], () => { toast('Enregistré.'); admin(); }));
-  }
-  if (window.PH && PH.on) PH.reglages(app, data, ev);
-
-  carteArchivage(ev);
-  coAdmins(data, ev);
-  if (ev.etat !== 'clos') carteInvitation(ev);
-
+    return {modifs: () => {
+      const file = [];
+      if (String(mx.value || '') !== String(ev.max || '') || lm.value !== (ev.smail || '') || lt.value !== (ev.stel || '')) file.push(['adminLimite', [P.admin, ev.id, mx.value, lm.value, lt.value]]);
+      if (empreinte() !== depart) file.push(['adminChamps', [P.admin, ev.id, liste.filter(x => x.t.trim())]]);
+      return {file};
+    }};
+  });
+  const nbDem = ev.demandes ? ev.demandes.length : 0;
+  sectionReglage(ev, 'ges', 'Gestion' + (nbDem ? ' · ' + nbDem + ' demande' + (nbDem > 1 ? 's' : '') : ''), c => {
+    dans(c, () => coAdmins(data, ev));
+    if (ouvert) dans(c, () => carteInvitation(ev));
+    const sb = el('div', '', c, {className: 'sous-bloc'});
+    const tl = el('div', '', sb, {style: 'display:flex;align-items:center;gap:8px;margin-bottom:6px'});
+    el('h3', 'Lien perdu', tl, {style: 'margin:0;flex:1'});
+    aideRonde(tl, 'Désactivé par défaut. Activé, une personne qui a perdu son lien peut le redemander avec son numéro : tu en es prévenu·e par e-mail et tu le lui renvoies toi-même (3 demandes par heure au plus par numéro).', sb);
+    const l = el('label', '', sb, {className: 'coche'});
+    const x = el('input', '', l, {type: 'checkbox', checked: !!ev.telperdu});
+    l.append(' Permettre de retrouver son lien par téléphone');
+    return {modifs: () => ({file: x.checked !== !!ev.telperdu ? [['adminTelPerdu', [P.admin, ev.id, x.checked]]] : []})};
+  });
+  boutonArchivage(ev);
   if (data.principal) {
     const bSupp = bouton('Supprimer l\'événement', app, () => demander(bSupp, 'Supprimer ' + ev.nom + ' ?', 'Toutes ses données, contacts à recontacter compris, seront effacées. Si tu en as besoin, pense à les exporter avant.', () =>
         appel('adminSupprimerEvenement', [P.admin, ev.id], () => { ouvertId = ''; vue = ''; admin(); })), 'supprimer');
   }
 }
 
-/** Archivage à la main et « lien perdu par téléphone » (réglage par événement, désactivé par défaut). */
-function carteArchivage(ev) {
-  const naturel = ev.etat === 'clos' && !ev.archive;  // déjà terminée par ses dates : rien à archiver
-  if (naturel && ev.mode === 'collecte') return;
-  const c = el('div', '', app, {className: 'carte'});
-  el('h3', ev.mode === 'collecte' ? 'Archivage' : 'Archivage et lien perdu', c);
-  if (ev.mode !== 'collecte') {
-    const l = el('label', '', c, {className: 'coche'});
-    const x = el('input', '', l, {type: 'checkbox', checked: !!ev.telperdu});
-    l.append(' Permettre de retrouver son lien par téléphone');
-    el('p', 'Désactivé par défaut. Activé, une personne qui a perdu son lien peut le redemander avec son numéro : tu en es prévenu·e par e-mail et tu le lui renvoies toi-même (3 demandes par heure au plus par numéro).', c, {className: 'discret'});
-    x.onchange = () => appel('adminTelPerdu', [P.admin, ev.id, x.checked], () => { toast(x.checked ? 'Recherche par téléphone activée.' : 'Recherche par téléphone désactivée.'); admin(); });
-  }
-  if (naturel) return;
-  const b = bouton(ev.archive ? 'Réactiver cet événement' : 'Archiver cet événement', c, () => demander(b,
+/** Archivage à la main : bouton en bas de page, juste au-dessus de « Supprimer l'événement ». */
+function boutonArchivage(ev) {
+  if (ev.etat === 'clos' && !ev.archive) return;  // déjà terminée par ses dates : rien à archiver
+  const b = bouton(ev.archive ? 'Réactiver cet événement' : 'Archiver cet événement', app, () => demander(b,
     ev.archive ? 'Réactiver ' + ev.nom + ' ?' : 'Archiver ' + ev.nom + ' ?',
     ev.archive ? 'Les inscriptions et le QR code refonctionnent selon les dates de l\'événement.' : 'Les inscriptions sont fermées, le QR code devient inactif et l\'événement n\'est plus compté parmi les événements ouverts. Rien n\'est effacé : tu peux le réactiver.',
     () => appel('adminArchiver', [P.admin, ev.id, !ev.archive], () => { toast(ev.archive ? 'Événement réactivé.' : 'Événement archivé.'); ouvertId = ''; vue = ''; admin(); })));
@@ -2767,50 +2848,56 @@ function ficheCollecte(data, ev) {
   flecheRetour(() => { ouvertId = ''; vue = ''; admin(); }, 'Retour à mes événements');
   enteteEvenement(ev, 'gerer');
   el('p', 'Collecte de contacts · ' + (ev.date ? jour(ev.date) : 'sans date') + ' · structure : ' + ev.structure, app, {className: 'discret'});
-  const id = el('div', '', app, {className: 'carte'});
-  el('div', 'Nom et date', id, {className: 'sous', style: 'margin-top:0'});
-  const nomEv = el('input', '', id, {value: ev.nom, maxLength: 80});
-  el('div', 'Description (reprise sur l\'affiche, facultatif)', id, {className: 'discret'});
-  const descEv = el('textarea', '', id, {rows: 2, maxLength: 200, value: ev.description || '', placeholder: 'Une phrase pour présenter l\'événement', style: 'font-family:inherit'});
-  const ligneDate = el('div', '', id, {style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap'});
-  const dateEv = el('input', '', ligneDate, {type: 'date', value: ev.date, style: 'width:150px;flex:none;padding-right:8px'});
-  const lSans = el('label', '', ligneDate, {className: 'coche', style: 'margin:0 0 6px'});
-  const sans = el('input', '', lSans, {type: 'checkbox', checked: !ev.date});
-  lSans.append(' Sans date');
-  dateEv.disabled = sans.checked;
-  sans.onchange = () => { dateEv.disabled = sans.checked; if (sans.checked) dateEv.value = ''; };
-  el('div', 'Structures organisatrices', id, {className: 'sous'});
-  const edSt = editeurStructures(id, ev.structures);
-  el('div', 'Durée de conservation des contacts (mois, facultatif)', id, {className: 'sous'});
-  const cons = el('input', '', id, {type: 'number', min: 1, max: 120, value: ev.conservation || '', placeholder: 'Sans limite'});
-  bouton('Enregistrer', id, () => {
-    const file = [];
-    const sv = edSt.valeurs();
-    if (sv.erreur) return toast(sv.erreur, true);
-    const d = sans.checked ? '' : dateEv.value;
-    if (nomEv.value !== ev.nom || d !== ev.date || descEv.value !== (ev.description || '')) file.push(['adminRenommer', [P.admin, ev.id, nomEv.value, d, descEv.value]]);
-    file.push(['adminStructure', [P.admin, ev.id, sv.liste, cons.value]]);
-    const suite = i => i < file.length ? appel(file[i][0], file[i][1], () => suite(i + 1)) : admin();
-    suite(0);
+  sectionsInit(ev);
+  sectionReglage(ev, 'car', 'Caractéristiques', c => {
+    el('div', 'Nom et date', c, {className: 'sous', style: 'margin-top:0'});
+    const nomEv = el('input', '', c, {value: ev.nom, maxLength: 80});
+    el('div', 'Description (reprise sur l\'affiche, facultatif)', c, {className: 'discret'});
+    const descEv = el('textarea', '', c, {rows: 2, maxLength: 200, value: ev.description || '', placeholder: 'Une phrase pour présenter l\'événement', style: 'font-family:inherit'});
+    const ligneDate = el('div', '', c, {style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap'});
+    const dateEv = el('input', '', ligneDate, {type: 'date', value: ev.date, style: 'width:150px;flex:none;padding-right:8px'});
+    const lSans = el('label', '', ligneDate, {className: 'coche', style: 'margin:0 0 6px'});
+    const sans = el('input', '', lSans, {type: 'checkbox', checked: !ev.date});
+    lSans.append(' Sans date');
+    dateEv.disabled = sans.checked;
+    sans.onchange = () => { dateEv.disabled = sans.checked; if (sans.checked) dateEv.value = ''; };
+    el('div', 'Structures organisatrices', c, {className: 'sous'});
+    const edSt = editeurStructures(c, ev.structures);
+    el('div', 'Durée de conservation des contacts (mois, facultatif)', c, {className: 'sous'});
+    const cons = el('input', '', c, {type: 'number', min: 1, max: 120, value: ev.conservation || '', placeholder: 'Sans limite'});
+    const v0 = edSt.valeurs(), depart = v0.liste ? JSON.stringify([v0.liste, String(cons.value)]) : '';
+    if (!ev.participants.length) {
+      const mc = el('div', '', c, {className: 'sous-bloc'});
+      el('div', 'Mode de l\'Étincel\'', mc, {className: 'sous', style: 'margin-top:0'});
+      const sm2 = el('select', '', mc);
+      Object.keys(MODES).forEach(m => el('option', MODES[m][0], sm2, {value: m, selected: m === 'collecte'}));
+      verrouMode(sm2);
+      el('p', 'Possible tant que personne n\'a laissé ses coordonnées. Pour un autre mode, une date devra être choisie pour ouvrir les inscriptions.', mc, {className: 'discret', style: 'font-size:13px'});
+      const bMode = bouton('Changer de mode', mc, () => sm2.value === 'collecte' ? toast('Rien n\'a changé.') : demander(bMode, 'Changer de mode ?', 'Mode choisi : ' + MODES[sm2.value][0] + '.', () => appel('adminMode', [P.admin, ev.id, sm2.value], admin)));
+    }
+    if (window.PH && PH.on) PH.reglages(c, data, ev, 'logo');
+    return {modifs: () => {
+      const file = [];
+      const sv = edSt.valeurs();
+      const d = sans.checked ? '' : dateEv.value;
+      if (nomEv.value !== ev.nom || d !== ev.date || descEv.value !== (ev.description || '')) file.push(['adminRenommer', [P.admin, ev.id, nomEv.value, d, descEv.value]]);
+      const maintenant = sv.liste ? JSON.stringify([sv.liste, String(cons.value)]) : '';
+      if (maintenant !== depart) {
+        if (sv.erreur) return {file, erreur: sv.erreur};
+        file.push(['adminStructure', [P.admin, ev.id, sv.liste, cons.value]]);
+      }
+      return {file};
+    }};
   });
-
-  if (!ev.participants.length) {
-    const mc = el('div', '', app, {className: 'carte'});
-    el('div', 'Mode de l\'Étincel\'', mc, {className: 'sous', style: 'margin-top:0'});
-    const sm2 = el('select', '', mc);
-    Object.keys(MODES).forEach(m => el('option', MODES[m][0], sm2, {value: m, selected: m === 'collecte'}));
-    verrouMode(sm2);
-    el('p', 'Possible tant que personne n\'a laissé ses coordonnées. Pour un autre mode, une date devra être choisie pour ouvrir les inscriptions.', mc, {className: 'discret', style: 'font-size:13px'});
-    const bMode = bouton('Changer de mode', mc, () => sm2.value === 'collecte' ? toast('Rien n\'a changé.') : demander(bMode, 'Changer de mode ?', 'Mode choisi : ' + MODES[sm2.value][0] + '.', () => appel('adminMode', [P.admin, ev.id, sm2.value], admin)));
-  }
-  const lq = el('div', '', app, {className: 'carte'});
-  el('h3', 'Limite de contacts', lq);
-  repereQuota(lq, ev, 'Cette collecte peut recueillir jusqu\'à ' + ev.quota + ' contacts. ');
-  if (window.PH && PH.on) PH.reglages(app, data, ev);
-  carteArchivage(ev);
-  coAdmins(data, ev);
-  carteInvitation(ev);
-
+  const nbDem = ev.demandes ? ev.demandes.length : 0;
+  sectionReglage(ev, 'ges', 'Gestion' + (nbDem ? ' · ' + nbDem + ' demande' + (nbDem > 1 ? 's' : '') : ''), c => {
+    const lq = el('div', '', c);
+    el('h3', 'Limite de contacts', lq);
+    repereQuota(lq, ev, 'Cette collecte peut recueillir jusqu\'à ' + ev.quota + ' contacts. ');
+    dans(c, () => coAdmins(data, ev));
+    dans(c, () => carteInvitation(ev));
+  });
+  boutonArchivage(ev);
   if (data.principal) { const bSupp = bouton('Supprimer l\'événement', app, () => demander(bSupp, 'Supprimer ' + ev.nom + ' ?', 'Tous ses contacts seront effacés. Si tu en as besoin, pense à les exporter avant.', () =>
       appel('adminSupprimerEvenement', [P.admin, ev.id], () => { ouvertId = ''; vue = ''; admin(); })), 'supprimer'); }
 }

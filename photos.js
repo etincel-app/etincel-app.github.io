@@ -456,11 +456,11 @@
       });
     };
   }
-  function reglages(parent, data, ev) {
+  function reglages(parent, data, ev, quoi) {
     if (!ev.photos || ev.etat === 'clos') return;
     init();
-    const c = el('div', '', parent, {className: 'carte'});
-    el('div', 'Photos', c, {className: 'sous', style: 'margin-top:0'});
+    const c = el('div', '', parent, {className: quoi ? 'sous-bloc' : 'carte'});
+    if (!quoi) el('div', 'Photos', c, {className: 'sous', style: 'margin-top:0'});
     const choix = (lib, valeur, applique, aide, code) => {
       const lb = el('div', lib, c, {style: 'margin-top:8px'});
       etiqLogo(code, lb);
@@ -475,12 +475,12 @@
     const coll = ev.mode === 'collecte';
     const nbPhotos = ev.participants.filter(p => p.ph).length;
     const enreg = (part, logo, apres) => appel('adminPhotoOptions', [P.admin, ev.id, part, logo], () => { if (apres) apres(); admin(); });
-    if (!coll) choix('Photos de profil des participant·es', ev.photos.part, v => {
+    if (!coll && quoi !== 'logo') choix('Photos de profil des participant·es', ev.photos.part, v => {
       if (!v && nbPhotos) demander(c, 'Désactiver les photos de profil ?', 'Les ' + nbPhotos + ' photo(s) déjà reçue(s) seront effacées, sans retour possible.', () => enreg(false, ev.photos.logo));
       else enreg(v, ev.photos.logo);
     }, undefined, 'photos');
-    choix(coll ? 'Logo de la structure' : 'Photo ou logo de l\'événement', ev.photos.logo, v => enreg(ev.photos.part, v), 'Touche le rond à côté du titre de l\'événement pour choisir l\'image.', 'logo');
-    if (!coll) el('p', 'Sans photos, aucune place n\'est réservée dans l\'affichage.', c, {className: 'discret', style: 'font-size:13px;margin:6px 0 0'});
+    if (quoi !== 'part') choix(coll ? 'Logo de la structure' : 'Photo ou logo de l\'événement', ev.photos.logo, v => enreg(ev.photos.part, v), 'Touche le rond à côté du titre de l\'événement pour choisir l\'image.', 'logo');
+    if (!coll && quoi !== 'logo') el('p', 'Sans photos, aucune place n\'est réservée dans l\'affichage.', c, {className: 'discret', style: 'font-size:13px;margin:6px 0 0'});
   }
   function creation(f) {
     init();
