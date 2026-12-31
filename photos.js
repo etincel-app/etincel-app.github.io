@@ -396,7 +396,7 @@
   /* ---------- Admin : ronds des participant·es et masquage ---------- */
   function rondAdmin(haut, nomP, l, o) {
     init();
-    const w = document.createElement('div'); w.className = 'ph-ligne';
+    const w = document.createElement('div'); w.className = 'ph-ligne'; w.style.flex = '0 1 auto';  // largeur du contenu : les pastilles suivent le nom sans le recouvrir
     haut.insertBefore(w, nomP); w.appendChild(nomP);
     const p = o.p;
     lotAdmin(o.ev);

@@ -86,6 +86,7 @@
 .pastille-saisie{border-radius:999px!important;background:var(--pale)!important;color:var(--titre2)!important;padding:8px 16px!important}
 .puce-pastille{flex:none;width:22px;height:22px;min-width:0;padding:0;margin:0;border-radius:50%;border:2px solid var(--bt);background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-shadow:none}
 .puce-pastille.on{background:var(--bt)}.puce-pastille.on::after{content:'';width:8px;height:8px;border-radius:50%;background:#fff}.puce-pastille:disabled{opacity:.3;cursor:default}
+.archivee{filter:grayscale(1);opacity:.72}
 .puce-sig{display:inline-block;width:11px;height:11px;border-radius:50%;background:#f97316;flex:none}
 .carte.alerte .entete{flex-wrap:wrap}.carte.alerte .entete h3{flex:1 1 150px}
   .qr{margin:10px 0}
@@ -241,7 +242,7 @@ function lireListe() {
   let l = [];
   try { l = JSON.parse(localStorage.getItem(LISTE) || '[]'); } catch (e) {}
   const limite = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-  return l.filter(x => (x.t !== 'a' || garderAdmin()) && (!x.fin || x.fin >= limite));  // l'accès admin n'est gardé que si le réglage est coché (par défaut oui) ; une Étincel' terminée disparaît après 30 jours
+  return l.filter(x => (x.t !== 'a' || garderAdmin()) && (!x.fin || x.fin >= limite) && !(x.t === 'p' && !x.api));  // une entrée sans adresse est inutilisable : elle est écartée  // l'accès admin n'est gardé que si le réglage est coché (par défaut oui) ; une Étincel' terminée disparaît après 30 jours
 }
 function garderCache(cle, r) {
   try {
@@ -261,7 +262,7 @@ function purgerCache(l) {  // une entrée retirée de ce téléphone : ses donn�
 }
 function ecrireListe(l) { try { localStorage.setItem(LISTE, JSON.stringify(l)); } catch (e) {} purgerCache(l); }
 function ajouterListe(x) {
-  ecrireListe([x].concat(lireListe().filter(y => !(y.api === x.api && y.t === x.t && y.id === x.id))));
+  ecrireListe([x].concat(lireListe().filter(y => !(y.t === x.t && y.id === x.id))));  // un même jeton = une seule entrée, quelle que soit l'adresse
 }
 const garderAdmin = () => lirePrefs().garderAdmin !== false;
 let derniereAdmin = null;
@@ -273,8 +274,7 @@ function retenirAdmin(data) {
 }
 function oublierAdmin() { ecrireListe(lireListe().filter(y => !(y.t === 'a' && y.id === P.admin))); }
 function memoriserListe(nom, a, r, api) {
-  if (nom === 'monProfil' && r && r.event) ajouterListe({api: api || P.api, t: 'p', id: a[0], nom: r.event.nom, moi: r.moi.nom, debut: r.event.debut, fin: r.event.fin, matchs: (r.autres || []).filter(o => Object.keys(o.partage || {}).length > 0).length});
-
+  if (nom === 'monProfil' && r && r.event) { const ex = lireListe().find(y => y.t === 'p' && y.id === a[0]), ap = api || (ex && ex.api) || P.api; if (!ap) return; ajouterListe({api: ap, t: 'p', id: a[0], nom: r.event.nom, moi: r.moi.nom, debut: r.event.debut, fin: r.event.fin, archive: !!r.event.archive, clos: r.event.etat === 'clos', matchs: (r.autres || []).filter(o => Object.keys(o.partage || {}).length > 0).length}); }
 }
 let ouvertListe = null;
 function accueil() {
@@ -296,7 +296,7 @@ function accueil() {
   const auj = jourLocal();
   const barreEv = el('div', '', app, {className: 'carte barre-match', hidden: true}), versEv = {};
   liste.forEach(x => {
-    const c = el('div', '', app, {className: 'carte', style: 'cursor:pointer'});
+    const c = el('div', '', app, {className: 'carte' + (x.t === 'p' && x.archive ? ' archivee' : ''), style: 'cursor:pointer'});
     const ouvrir = () => { location.href = URL_PAGE + '?api=' + x.api + '&' + (x.t === 'a' ? 'admin=' : 'p=') + encodeURIComponent(x.id); };
     c.onclick = e => { if (e.target.closest('.rond,.deplie,.panlien,a,button,input')) return; if (x.t === 'p') ouvrirPan('complet'); else ouvrir(); };
     const th = el('div', '', c, {className: 'entete'});
@@ -328,7 +328,7 @@ function accueil() {
     if (x.t === 'p') {
       versEv[x.id] = () => { c.scrollIntoView({behavior: 'smooth', block: 'start'}); ouvrirPan('participants', true); };
       boutonsL.participants = rond('groupe', 'Participant·es', bar, () => ouvrirPan('participants'));
-      if (auj <= x.fin) boutonsL.pause = rond('pause', 'Mettre mes demandes en pause', bar, () => ouvrirPan('pause'));
+      if (auj <= x.fin && !x.archive && !x.clos) boutonsL.pause = rond('pause', 'Mettre mes demandes en pause', bar, () => ouvrirPan('pause'));
     }
     const bo = rond('croix', 'Oublier cette entrée', bar, () => {});
     bo.onclick = () => demander(bar, 'Retirer cette entrée de ce téléphone ?', 'Elle ne sera pas supprimée chez l\'organisateur·rice.', () => {
@@ -336,7 +336,7 @@ function accueil() {
     });
     if (x.t === 'p') {
       el('div', x.moi + ' · du ' + jour(x.debut) + ' au ' + jour(x.fin), c, {className: 'discret'});
-      el('div', auj > x.fin ? 'Terminée' : auj < x.debut ? 'Pas encore ouverte' : 'En cours', c, {style: 'font-weight:600'});
+      el('div', x.archive ? 'Archivée' : (x.clos || auj > x.fin) ? 'Terminée' : auj < x.debut ? 'Pas encore ouverte' : 'En cours', c, {style: 'font-weight:600'});
     }
     c.appendChild(bar);
     if (ouvertListe && ouvertListe.id === x.id && (boutonsL[ouvertListe.t] || ouvertListe.t === 'complet')) ouvrirPan(ouvertListe.t, true);
@@ -1140,11 +1140,11 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
     app.textContent = '';
     retourGestion();
     if (!P.admin && typeof accueil === 'function') flecheRetour(() => accueil(), 'Retour à mes Étincel\'');
-    { const h2 = el('h2', nomDate(d.event), app); if (window.PH && PH.on) PH.titre(h2, token, d.event.id, d.photos, false); }
+    { const h2 = el('h2', nomDate(d.event), app); if (d.event.archive) h2.classList.add('archivee'); if (window.PH && PH.on) PH.titre(h2, token, d.event.id, d.photos, false); }
     const tete = el('div', '', app, {className: 'actions barreev'});
     rond('groupe', 'Aller à la liste des participant·es', tete, () => versListe && versListe.scrollIntoView({behavior: 'smooth', block: 'start'}));
     if (d.moi.statut) blocAttente(d, token);
-    if (!d.moi.statut) el('p', d.event.etat === 'attente'
+    if (!d.moi.statut && !d.event.archive) el('p', d.event.etat === 'attente'
       ? 'Bienvenue ' + d.moi.nom + ', les mises en relation seront disponibles du ' + jour(d.event.debut) + ' au ' + jour(d.event.fin) + ' inclus. D\'ici là, tu peux déjà sélectionner avec qui tu souhaites entrer en relation, si iels se sont déjà inscrit·es. Vérifie-le avec l\'icône d\'actualisation, en haut à droite.'
       : 'Bienvenue ' + d.moi.nom + ', les mises en relation sont disponibles du ' + jour(d.event.debut) + ' au ' + jour(d.event.fin) + ' inclus.');
     if (d.event.etat !== 'clos' && d.event.restantes !== null && d.event.restantes !== undefined) el('p', d.event.restantes === 0 ? 'Cette Étincel\' est complète.' : 'Places restantes : ' + d.event.restantes, app, {className: 'discret'});
@@ -1167,7 +1167,7 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
       el('p', '⏳ ' + texte, app, {style: 'font-weight:700;color:var(--bt);font-size:17px;margin:8px 0'});
     }
     if (d.moi.statut) { /* liste d'attente : rien d'autre qu'un accès à son profil */ }
-    else if (d.event.etat === 'clos') el('p', 'La période de contact est terminée. Tu peux toujours prévenir les admins d\'une situation.');
+    else if (d.event.etat === 'clos') el('p', d.event.archive ? 'Archivée : cette Étincel\' n\'est plus en cours. Tu peux encore retrouver ci-dessous les coordonnées des personnes avec qui c\'est réciproque, et prévenir les admins d\'une situation.' : 'La période de contact est terminée. Tu peux toujours prévenir les admins d\'une situation.', app, {style: 'font-weight:600'});
     else {
       if (d.event.etat !== 'attente') el('p', 'Les coordonnées s\'affichent quand le partage est réciproque.', app, {className: 'discret'});
       const [nm, dm] = MODES[d.event.mode || 'mystere'];
@@ -1186,8 +1186,8 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
     if (!zone || avecMoi) {
     if (d.event.mode !== 'collecte' && d.event.etat !== 'clos') carteMonProfil(d, token);
     else {
-    if (window.PH && PH.on) PH.maPhoto(app, d, token);
-    if (d.event.mode !== 'collecte' && Object.keys(NOMS).some(k => d.moi[k])) {  // contacts réservés aux admins, modifiables à tout moment
+    if (window.PH && PH.on && !d.event.archive) PH.maPhoto(app, d, token);
+    if (d.event.mode !== 'collecte' && !d.event.archive && Object.keys(NOMS).some(k => d.moi[k])) {  // contacts réservés aux admins, modifiables à tout moment
       const cr = el('div', '', app, {className: 'carte'});
       { const t = el('b', d.moi.nom + ' ', cr); el('span', '(MOI)', t, {style: 'color:#000'}); }
       el('p', 'Cadenas fermé : réservé aux admins, jamais proposé aux participant·es.', cr, {className: 'discret'});
@@ -1202,7 +1202,7 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
     }
     }
     }
-    if ((!zone || avecMoi) && (d.event.champs || []).length && d.event.mode !== 'collecte' && !d.moi.statut) {
+    if ((!zone || avecMoi) && (d.event.champs || []).length && d.event.mode !== 'collecte' && !d.moi.statut && d.event.etat !== 'clos') {
       const cr = carteRepliable('Mes réponses', token + 'rep');
       const lire = champsLibres(d.event.champs, cr, d.moi.reponses);
       if (d.event.champs.some(c => c.k)) {
@@ -1215,11 +1215,11 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
       }
     }
     versListe = el('div', '', app);
-    const groupe = d.autres.length ? el('div', '', app, {className: 'carte'}) : null;
+    const groupe = d.autres.length ? el('div', '', app, {className: 'carte' + (d.event.archive ? ' archivee' : '')}) : null;
     if (groupe) el('h3', 'Participant.es', el('div', '', groupe, {className: 'entete'}));
-    if (groupe && d.event.limite && !d.moi.statut) {
-      const reste = Math.max(0, d.event.limite - (d.moi.choisis || 0));
-      el('p', (reste ? 'Il te reste ' + reste + ' choix sur ' + d.event.limite + '.' : 'Tu as utilisé tes ' + d.event.limite + ' choix.') + (d.event.etat === 'ouvert' ? ' Un choix retiré n\'est pas rendu.' : ' Tu peux encore en retirer pour en choisir d\'autres.'), groupe, {className: 'discret', style: 'font-size:13px;margin:2px 0 6px'});
+    if (groupe && d.event.limite && !d.moi.statut && d.event.etat !== 'clos') {
+      const reste = Math.max(0, d.event.limite - (d.moi.choisis || 0)), lum = d.event.mode === 'lumiere', mot = n => lum ? (n > 1 ? 'propositions' : 'proposition') : 'choix';
+      el('p', (reste ? 'Il te reste ' + reste + ' ' + mot(reste) + ' sur ' + d.event.limite + '.' : 'Tu as utilisé tes ' + d.event.limite + ' ' + mot(2) + '.') + (d.event.etat === 'ouvert' ? (lum ? ' Une proposition retirée n\'est pas rendue.' : ' Un choix retiré n\'est pas rendu.') : (lum ? ' Tu peux encore en retirer pour en faire d\'autres.' : ' Tu peux encore en retirer pour en choisir d\'autres.')), groupe, {className: 'discret', style: 'font-size:13px;margin:2px 0 6px'});
     }
     const barreMatch = groupe ? el('div', '', groupe, {className: 'barre-match', hidden: true}) : null, matchs = [];
     ordreParticipants(d).forEach(a => {
@@ -1261,7 +1261,10 @@ function rendreProfil(d, token, nouveau, zone, avecMoi) {
       let barre;
       if (a.pause) { el('p', 'En pause : ne souhaite pas être contactée pour l\'instant.', c, {className: 'discret'}); barre = barreActions(c); }
       else if (d.event.etat !== 'clos' && !d.moi.pause) barre = partage(token, d, a, c);
-      else barre = barreActions(c);
+      else {
+        if (d.event.etat === 'clos') { const rc = Object.keys(a.partage || {}); if (rc.length) { rc.forEach(k => coordonnee(k, a.partage[k], a.appli, c)); boutonVcf(c, a.nom, a.partage); } }  // terminée ou archivée : on peut encore récupérer les coordonnées réciproques
+        barre = barreActions(c);
+      }
       if (a.attente) {
         el('p', 'Proposition envoyée. En attente de réponse.', c, {className: 'discret'});
         el('button', 'Retirer ma proposition', c, {className: 'danger'}).onclick = () =>
@@ -2655,7 +2658,7 @@ function fiche(data, ev) {
     (ev.inscrits || ev.participants.length ? MODES_CHOIX : Object.keys(MODES)).forEach(m => el('option', MODES[m][0], sel, {value: m, selected: m === (ev.mode || 'mystere')}));
     verrouMode(sel);
     const df = el('p', MODES[ev.mode || 'mystere'][1], c, {className: 'discret', style: 'margin:4px 0'});
-    // Mode mystère : nombre de choix par personne (5 par défaut ; compteur vide = pas de limite).
+    // Mystère et en lumière : nombre de choix (ou de propositions) par personne (5 par défaut ; compteur vide = pas de limite).
     let lim = ev.limite;
     const ligneLim = el('div', '', c, {style: 'align-items:center;gap:8px;margin:8px 0'});
     const ic = el('span', '', ligneLim, {className: 'et on mini', style: 'margin:0'}); ic.innerHTML = ETINCELLE;
@@ -2663,11 +2666,11 @@ function fiche(data, ev) {
     const val = el('b', '', ligneLim, {style: 'min-width:3ch;text-align:center'});
     const plus = el('button', '+', ligneLim, {type: 'button', className: 'aide-rond', title: 'Un choix de plus'});
     const txt = el('span', '', ligneLim, {className: 'discret', style: 'flex:1;font-size:13px'});
-    const dessinerLim = () => { val.textContent = lim || ''; txt.textContent = lim ? 'choix au plus par personne' : 'Pas de limite de choix'; };
+    const dessinerLim = () => { const lum = sel.value === 'lumiere'; val.textContent = lim || ''; txt.textContent = lim ? (lum ? 'propositions au plus par personne' : 'choix au plus par personne') : (lum ? 'Pas de limite de propositions' : 'Pas de limite de choix'); };
     moins.onclick = () => { lim = Math.max(0, (lim || 0) - 1); dessinerLim(); };
     plus.onclick = () => { lim = Math.min(999, (lim || 0) + 1); dessinerLim(); };
     dessinerLim();
-    sel.onchange = () => { df.textContent = MODES[sel.value][1]; ligneLim.style.display = sel.value === 'mystere' ? 'flex' : 'none'; };
+    sel.onchange = () => { df.textContent = MODES[sel.value][1]; ligneLim.style.display = sel.value !== 'collecte' ? 'flex' : 'none'; dessinerLim(); };
     sel.onchange();
     el('div', 'Durées', c, {className: 'sous'});
     const deux = el('div', '', c, {className: 'deux'});
@@ -2684,7 +2687,7 @@ function fiche(data, ev) {
       const dureesChangees = String(delai.value) !== String(ev.delai || 0) || String(jours.value) !== String(ev.jours);
       if (renomme || descChangee) file.push(['adminRenommer', [P.admin, ev.id, nomEv.value, dateEv.value, descEv.value]]);
       if (sel.value !== (ev.mode || 'mystere')) file.push(['adminMode', [P.admin, ev.id, sel.value]]);
-      if (sel.value === 'mystere' && (lim || 0) !== (ev.limite || 0)) file.push(['adminChoixLimite', [P.admin, ev.id, lim || 0]]);
+      if (sel.value !== 'collecte' && (lim || 0) !== (ev.limite || 0)) file.push(['adminChoixLimite', [P.admin, ev.id, lim || 0]]);
       if (dureesChangees) file.push(['adminDurees', [P.admin, ev.id, delai.value, jours.value]]);
       return {file, confirmer: renomme || dureesChangees ? ['Enregistrer ces modifications ?', 'Si la nouvelle date de fin est passée, les coordonnées seront effacées dans la nuit, sans retour possible.'] : null};
     }};
