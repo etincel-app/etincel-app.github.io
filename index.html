@@ -3180,7 +3180,18 @@ function coAdmins(data, ev) {
   });
 }
 
+const API_DEMO = 'AKfycbyvbGrcUT2BEISWdS9IdhDQ8GzRO1UlmcDrylbtlWdiBj3_Eof4CSDFW95z3BHiQb_9rA';
+/** Compteur anonyme (facultatif) : ouverture de la démo, une fois par jour et par appareil. Rien d'autre n'est envoyé. */
+function compterDemo() {
+  try {
+    if (P.api !== API_DEMO || (!P.admin && !P.p)) return;
+    const t = P.admin ? 'demo_admin_ouvert' : 'demo_participant_ouvert', cle = 'etincel_' + t + '_' + jourLocal();
+    if (localStorage.getItem(cle)) return;
+    localStorage.setItem(cle, '1'); compter(t, '');
+  } catch (e) {}
+}
 function demarrer() {
+compterDemo();
 if (P.admin) { document.body.classList.add('est-admin'); admin(); }
 else if (P.p && P.r !== undefined) {  // lien de l'e-mail « J'ai déjà participé » : inscription à l'événement + liste de toutes les Étincel'
   appel('rejoindreEvenement', [P.p, P.r], d => {
