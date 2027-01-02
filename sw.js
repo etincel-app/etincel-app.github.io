@@ -1,5 +1,5 @@
-const V = 'etincel-v506';
-const STATIQUES = ['./', 'index.html', 'manifest.json', 'icone-192.png', 'icone-512.png', 'icone-ronde-192.png', 'favicon.ico', 'favicon-64.png', 'icone-apple-180.png'];
+const V = 'etincel-v507';
+const STATIQUES = ['./', 'index.html', 'manifest.json', 'icone-192.png', 'icone-512.png', 'icone-ronde-192.png', 'favicon.ico', 'favicon-64.png', 'icone-apple-180.png', 'polices/caveat-600.woff2', 'logo-chargement.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(STATIQUES))); });
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(noms => Promise.all(noms.filter(n => n !== V).map(n => caches.delete(n)))).then(() => self.clients.claim())));
