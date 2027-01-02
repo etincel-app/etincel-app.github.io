@@ -3190,7 +3190,20 @@ function compterDemo() {
     localStorage.setItem(cle, '1'); compter(t, '');
   } catch (e) {}
 }
+/** Bandeau de la démo (seulement sur l'adresse de la démo) : ses données sont remises à zéro automatiquement. */
+function bandeauDemo() {
+  try {
+    if (P.api !== API_DEMO) return;
+    const b = document.createElement('div');
+    b.id = 'bandeau-demo';
+    b.setAttribute('style', 'position:sticky;top:0;z-index:50;background:#b45309;color:#fff;text-align:center;font:600 13px/1.3 system-ui,sans-serif;padding:5px 8px');
+    b.textContent = 'DÉMO · Événements réinitialisés toutes les 6 h';
+    const beta = document.getElementById('bandeau-beta');
+    if (beta) { b.style.top = beta.offsetHeight + 'px'; beta.after(b); } else document.body.insertBefore(b, document.body.firstChild);
+  } catch (e) {}
+}
 function demarrer() {
+bandeauDemo();
 compterDemo();
 if (P.admin) { document.body.classList.add('est-admin'); admin(); }
 else if (P.p && P.r !== undefined) {  // lien de l'e-mail « J'ai déjà participé » : inscription à l'événement + liste de toutes les Étincel'
